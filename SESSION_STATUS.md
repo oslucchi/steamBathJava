@@ -61,10 +61,16 @@ To check the timers, set one to 10 seconds and time it.
   step, rejected them and in the end overwrote its own memory. Simulated with on/off cycles in Auto
   mode, the old `develop` failed at command 74 and never recovered. The fixed one handled 8000
   commands, and recovered after random garbage. Messages with a wrong length are now rejected.
+  An interrupted message has the same effect on the old firmware. It happened on the real hardware on
+  2026-12-30: "cabin lights off" failed with an I2C error close to a voltage drop, and the lights could
+  not be switched off any more. The fixed firmware survives it in the simulation.
+- **Lost commands (Java).** A command that fails or is rejected is now sent up to 3 times.
 - **Timers (Java, `Parameters.setTimers()`).** The value was not halved before being split over two
   bytes, so 10 seconds were read as 20 and 5 minutes as 9. The protocol did not change.
 
 #### Still open
+- **Buttons do not show the real state.** They change even if the command failed. The Mini cannot report
+  on/off yet: command 1 returns only the RGB values.
 - **"Lower val" on the settings screen** always shows 4/2/8 and is not saved. The firmware does use
   these values when fading out; they can only be changed in `config.txt` (`[fade]`, `min...Val`).
 
@@ -99,7 +105,7 @@ change both sides together. The Java side was checked against the firmware sourc
 | 9 fade | on/off, direction (1 in, 2 out), time in auto, time in manual, lower RGB |
 
 - Answer: byte 0 = length, byte 1 = status: `00` ok, `FE` not ready, `FF` rejected.
-  Java reads up to 10 times, 50 ms apart.
+  Java reads up to 10 times, 50 ms apart, and sends a failed or rejected command up to 3 times.
 - A timer is 2 bytes: 2 bits of unit (0 seconds, 1 minutes, 2 hours, 3 days), 7 bits of value,
   7 bits of the next smaller unit. When the unit is seconds these are hundredths
   ("Mils" on the screen: 10 = 100 ms).

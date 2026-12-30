@@ -39,6 +39,7 @@ public class I2CComm {
     public static final byte I2CCMD_MANUAL = 0x3;
     
     private static final int MAX_ATTEMPTS = 10;
+    private static final int MAX_SENDS = 3;
 
     private final I2CTransport transport;
 
@@ -213,12 +214,39 @@ public class I2CComm {
     }
     
     /**
+     * Sends a command, repeating it when it is lost on the way or rejected: a single
+     * disturbance on the wires must not leave the lights on. All commands set a
+     * state, so receiving one twice does no harm.
+     *
+     * @return false if the Arduino never became ready
+     */
+    public boolean sendCommand(byte[] cmd) throws IOException, InterruptedException
+    {
+    	for (int send = 1; ; send++)
+    	{
+    		try
+    		{
+    			return exchange(cmd);
+    		}
+    		catch (IOException e)
+    		{
+    			if (send == MAX_SENDS)
+    			{
+    				throw e;
+    			}
+    			logger.warn("Sending the command again: " + e.getMessage());
+    			Thread.sleep(100);
+    		}
+    	}
+    }
+
+    /**
      * Writes the command and waits for the Arduino's status.
      * Response: byte 0 = length, byte 1 = status (0x00 ok, 0xFE not ready yet, 0xFF rejected).
      *
-     * @return false if the Arduino could not be reached or never became ready
+     * @return false if the Arduino never became ready
      */
-    public boolean sendCommand(byte[] cmd) throws IOException, InterruptedException
+    private boolean exchange(byte[] cmd) throws IOException, InterruptedException
     {
 		byte[] readBuffer = new byte[128];
 
@@ -240,9 +268,7 @@ public class I2CComm {
 			switch (status)
 			{
 			case 0xFF:
-				logger.warn("Rejection received");
-				logResponse(readBuffer);
-				return true;
+				throw new IOException("rejected by the Arduino");
 
 			case 0x00:
 				logResponse(readBuffer);

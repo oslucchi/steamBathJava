@@ -166,6 +166,31 @@ class I2CCommTest
 	}
 
 	@Test
+	void sendsAgainAfterADisturbanceOrARejection() throws Exception
+	{
+		List<String> sent = new ArrayList<>();
+		assertTrue(switchOn(new I2CTransport()
+		{
+			public void write(byte[] b, int off, int len) throws IOException
+			{
+				sent.add(HexFormat.of().formatHex(b, off, off + len));
+				if (sent.size() == 1)
+				{
+					throw new IOException("Input/output error");
+				}
+			}
+
+			public int read(byte[] b, int off, int len)
+			{
+				b[off] = 2;
+				b[off + 1] = (byte) (sent.size() == 2 ? 0xFF : 0);
+				return len;
+			}
+		}));
+		assertEquals(List.of("04010501", "04010501", "04010501"), sent);
+	}
+
+	@Test
 	void survivesAMissingArduino() throws Exception
 	{
 		assertFalse(switchOn(new I2CTransport()
