@@ -29,6 +29,7 @@ In both repositories `master` is older than `develop`: do not start from it.
 | Settings after a power cut | fixed after a real failure; not retested with a real power cut |
 | Screen rotation | done on the Pi (the screen is mounted vertically) |
 | Power supply | **too weak**: the Pi reports low voltage and slows down |
+| Music on the main screen | tested on the PC with the real player and stations; **not deployed**: the Pi was off. No sound heard yet |
 | Steam generator | **not started**, see below |
 
 ## Resume here
@@ -84,7 +85,36 @@ Osvaldo will explain the requirements. What exists today:
 - Both sides define, but do not implement, unit ids 3 steam power, 4 water in, 5 water out,
   6 humidity sensor. The Java side also defines a second device, address 7, for water and fans.
 
-### 4. Merge
+#### New hardware planned (Osvaldo, 2026-12-30)
+- Steam generator, 4 relays: water inlet valve, water outlet valve, heater, steam valve.
+- Decalcification: a flow counter for the litres of water that entered, 2 relays for the valves
+  (feed and outlet), 1 relay for the pump.
+- Inside the room: a 2-row display, a humidity/temperature sensor, 3 buttons.
+
+**Decided: RS-485 for all the Minis**, including the lights, because they are all more than 1 m from the Pi.
+- One Mini per job: lights (existing), steam and decalcification, room panel.
+- Pi: USB to RS-485 converter. Each Mini: 5V MAX485 module, RO to RX (0), DI to TX (1), DE+RE to pin 4.
+  Unplug the module to flash the Mini.
+- One Cat5e cable from box to box, not a star: A/B on one pair, GND on another, 12V for the electronics on
+  a third. 120 ohm between A and B only at the two ends of the cable; remove it from the modules in between.
+- The light commands stay the same, wrapped in a message with address and error checking. Until the parts
+  arrive the lights Mini stays on I2C: flash it as planned above.
+
+Proposed, not decided: the Pi sends targets, the Mini runs the steam sequence and switches everything off if
+the Pi goes silent. Heater thermostat, low-water protection and pressure valve must work without the Mini.
+
+Open questions: heater power and phases, existing water level sensor and safety devices, valve types,
+distances and order of the boxes along the cable.
+
+### 4. Install the music
+On the Pi, once: `sudo apt install mpv` (`setup-pi.sh` now includes it). Then `deploy/deploy.sh`, and copy
+the music, one subfolder per choice:
+
+    rsync -rtv "Native flute" osvaldo@192.168.200.105:music/
+
+The amplifier is on the headphone jack. Check with `alsamixer -c 0` that its level is up.
+
+### 5. Merge
 Once the hardware works, merge `upgrade-java25-pi4j4` into `develop`.
 
 ## I2C protocol
@@ -126,6 +156,7 @@ Use `I2CImplementation.DIRECT`.
   - `SteamBathManager`: main screen; `SteambathConfiguration`: settings screen
   - `I2CComm`: builds the commands, handles status and retries
   - `MiniLink`: runs all I2C in one background thread and asks for the status (`LightStatus`)
+  - `music/`: `MusicPanel` (controls), `MusicPlayer` (drives mpv), `MusicSource` (folders and stations)
   - `I2CTransport`: raw bytes; `Pi4jTransport` (real), `SimulatedTransport` (PC)
   - `Commons/`: `Parameters` (settings), `ScreenDimmer`, `VirtualKeyboard` (keypad),
     `NumericField` (validation), `Fonts` (bundled Arsenal font, SIL OFL)
@@ -178,4 +209,9 @@ Raspberry Pi 3 Model B+, Raspberry Pi OS Lite 64-bit (Debian 13). `sudo` asks fo
   application asks once and stops.
 - **While Fade is on** the light buttons are locked and Auto/Manual is not updated: the Mini alternates
   the two by itself. Switching Fade off leaves both lights in Auto.
-- The "Music" section is only a title. `../Arduino/forno` is unrelated.
+- **Music** plays until it is stopped. Each subfolder of `~/music` is a choice, played in random order; new
+  ones appear without a restart. Stations are in `[radio]` of the settings file, `name = address`. If a
+  station fails, the first folder plays instead. Settings: `[music]` (`folder`, `volume`, `choice`).
+  mpv is a separate process, started at the first use. To test with another player command:
+  `-Dsteambath.mpv="/path/mpv --ao=null"`.
+- `../Arduino/forno` is unrelated.

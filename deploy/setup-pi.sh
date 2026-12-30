@@ -9,7 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 apt-get update
 apt-get install -y --no-install-recommends \
     openjdk-25-jre xserver-xorg-core xserver-xorg-legacy xserver-xorg-input-libinput \
-    xinit openbox x11-xserver-utils fonts-dejavu-core i2c-tools
+    xinit openbox x11-xserver-utils fonts-dejavu-core i2c-tools mpv
 
 raspi-config nonint do_i2c 0
 usermod -aG i2c,video,input,render,tty "$app_user"

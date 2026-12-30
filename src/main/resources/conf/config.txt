@@ -83,3 +83,11 @@ diagonalInches = 7
 
 [mini]
 statusSecs = 30
+
+[music]
+folder = ~/music
+volume = 50
+
+[radio]
+Drone Zone = https://somafm.com/dronezone.pls
+Deep Space One = https://somafm.com/deepspaceone.pls

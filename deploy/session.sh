@@ -2,6 +2,8 @@
 # Runs inside the X session started by steambath.service.
 cd "$(dirname "$0")" || exit 1
 mkdir -p log
+# without it Java cannot open music files with accented names
+export LC_CTYPE=C.UTF-8
 xset s off -dpms s noblank
 # e.g. ROTATE=left|right|inverted, set in /etc/default/steambath
 if [ -n "$ROTATE" ]; then

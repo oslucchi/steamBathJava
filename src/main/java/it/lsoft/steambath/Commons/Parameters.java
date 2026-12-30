@@ -9,6 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.util.Map;
+import java.util.TreeMap;
 
 import org.apache.log4j.Logger;
 import org.ini4j.Ini;
@@ -54,6 +56,7 @@ public class Parameters
 	double dimDotMm;
 	double screenDiagonalInches;
 	int statusSecs;
+	private static final String NUMBER = "\\d{1,9}(\\.\\d{1,9})?";
 
 	int[] lightsFadeTimer = new int[2];
 	int[] lightsFadeLowerBound = new int[3];
@@ -110,10 +113,15 @@ public class Parameters
 		boolean damaged = !settings.containsKey("starry");
 		for (String section : defaults.keySet())
 		{
+			if (section.equals("radio") && settings.containsKey(section))
+			{
+				continue; // the user's own list of stations
+			}
 			for (String key : defaults.get(section).keySet())
 			{
 				String value = settings.get(section, key);
-				if (value == null || !value.trim().matches("\\d{1,9}(\\.\\d{1,9})?"))
+				boolean numeric = defaults.get(section, key).matches(NUMBER);
+				if (value == null || numeric && !value.trim().matches(NUMBER))
 				{
 					settings.put(section, key, defaults.get(section, key));
 					replaced++;
@@ -288,6 +296,39 @@ public class Parameters
 
 	public double getDimDotMm() {
 		return dimDotMm;
+	}
+
+	/** Every subfolder is something that can be chosen on the main screen */
+	public Path getMusicFolder() {
+		return Path.of(getOrDefault("music", "folder", "~/music").replaceFirst("^~", System.getProperty("user.home")));
+	}
+
+	public int getMusicVolume() {
+		return (int) Double.parseDouble(getOrDefault("music", "volume", "50"));
+	}
+
+	/** Name of the folder or station last chosen */
+	public String getMusicChoice() {
+		return getOrDefault("music", "choice", "");
+	}
+
+	/** Name and address of each radio station, by name (ini4j does not keep the order) */
+	public Map<String, String> getRadioStations() {
+		return ini.containsKey("radio") ? new TreeMap<>(ini.get("radio")) : Map.of();
+	}
+
+	public void saveMusic(int volume, String choice)
+	{
+		ini.put("music", "volume", volume);
+		ini.put("music", "choice", choice);
+		try
+		{
+			store(ini);
+		}
+		catch (IOException e)
+		{
+			logger.error("Cannot save the music settings", e);
+		}
 	}
 
 	/** Seconds between two checks of what the Mini is really doing */

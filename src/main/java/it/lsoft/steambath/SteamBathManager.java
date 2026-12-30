@@ -27,6 +27,7 @@ import it.lsoft.steambath.Commons.Parameters;
 import it.lsoft.steambath.Commons.TimerHandler;
 import it.lsoft.steambath.Commons.VirtualKeyboard;
 import it.lsoft.steambath.Commons.Visualizer;
+import it.lsoft.steambath.music.MusicPanel;
 
 import javax.swing.JRadioButton;
 import javax.swing.JTextField;
@@ -312,6 +313,10 @@ public class SteamBathManager
 		message.setFont(new Font("Arsenal", Font.PLAIN, 20));
 		message.setBounds(32, 610, 548, 30);
 		add(message);
+
+		MusicPanel music = new MusicPanel(parms);
+		music.setLocation(32, 664);
+		add(music);
 	}
 	
 	@Override

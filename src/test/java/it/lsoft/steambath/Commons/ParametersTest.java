@@ -79,4 +79,19 @@ class ParametersTest
 		assertTrue(Files.readString(file).contains("statusSecs"));
 		assertFalse(Files.exists(dir.resolve("config.txt.damaged")));
 	}
+
+	@Test
+	void keepsTheMusicSettingsAndTheUsersOwnStations() throws IOException
+	{
+		Parameters p = read();
+		assertEquals(java.util.List.of("Deep Space One", "Drone Zone"), java.util.List.copyOf(p.getRadioStations().keySet()));
+		p.saveMusic(35, "Native flute \u00e8");
+		String text = Files.readString(file);
+		Files.writeString(file, text.substring(0, text.indexOf("[radio]")) + "[radio]\nMine = https://example.org/a?b=c&d=1\n");
+		p = read();
+		assertEquals(java.util.Map.of("Mine", "https://example.org/a?b=c&d=1"), p.getRadioStations());
+		assertEquals(35, p.getMusicVolume());
+		assertEquals("Native flute \u00e8", p.getMusicChoice());
+		assertFalse(Files.exists(dir.resolve("config.txt.damaged")));
+	}
 }

@@ -688,11 +688,6 @@ public class SteambathConfiguration
 		lblMin_1.setBounds(539, 785, 35, 15);
 		add(lblMin_1);
 		
-		JLabel lblMusic = new JLabel("Music");
-		lblMusic.setFont(new Font("Arsenal", Font.BOLD, 24));
-		lblMusic.setBounds(255, 830, 81, 32);
-		add(lblMusic);
-		
 		JLabel lblSteamBathConfigration = new JLabel("Steam bath configuration");
 		lblSteamBathConfigration.setBackground(Color.WHITE);
 		lblSteamBathConfigration.setForeground(Color.DARK_GRAY);
