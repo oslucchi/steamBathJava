@@ -1,0 +1,148 @@
+# Session status: steam bath controller
+
+Everything needed to pick the project up again. Last updated 2026-12-30.
+
+A Raspberry Pi with a touchscreen drives, over I2C, an Arduino Mini that controls the cabin
+lights (RGB LED strip) and the starry sky (high-visibility LED).
+
+| Part | Where |
+|---|---|
+| Pi application (Java) | this repository, branch `upgrade-java25-pi4j4`, based on `develop`, not merged |
+| Mini firmware (C++) | `../lights`, `github.com/oslucchi/lights` |
+| Pi | `nebbiolo`, 192.168.200.105, user `osvaldo` |
+
+`master` is much older than `develop` and has a different, unused I2C design: do not start from it.
+
+## Where we are
+
+| Item | State |
+|---|---|
+| Java 25, Pi4J 4.0.2 | done, deployed to the Pi |
+| Command bytes identical to the previous version | covered by tests |
+| UI, keypad with Del, number validation, dimming | tested on a virtual display, not on the touchscreen |
+| Static address | active (Wi-Fi only) |
+| Start at boot | service enabled, **never tested** |
+| Exchange with the real Mini | **never tested**, no Mini was attached |
+| Steam generator | **not started**, see below |
+
+## Resume here
+
+### 1. Test with the hardware
+1. Connect the touchscreen and the Mini with the Pi powered off, then power on. The application
+   should start by itself (`systemctl status steambath`, `journalctl -u steambath`).
+2. Check that the picture is the right way up and touches land in the right place.
+   Rotation: `ROTATE=` in `/etc/default/steambath`.
+3. `/usr/sbin/i2cdetect -y 1` should show address 08, and the lights should respond.
+
+If the Mini does not answer:
+- The firmware joins the I2C bus only when `_DEBUG_` is 0. The flag is not defined in the `lights`
+  sources, so it must come from the build settings.
+- We do not know whether the firmware on the Mini is the version in `lights`.
+- The firmware prints to the serial port inside its I2C callbacks, which may slow its answers.
+
+### 2. Decide on the bugs found by comparing the two sides
+Found by reading the code, not yet reproduced on hardware. None is fixed.
+- **Timers are sent wrong (Java, `Parameters.setTimers()`).** The high bits are masked but not
+  shifted, so the Mini reads 10 seconds as 20 and 5 minutes as 9. The default settings are not
+  affected (hours, minutes and seconds are 0). Fixing it changes the bytes of commands 3 and 8, so
+  the reference frames in `src/test/resources` must be updated too. The fade command is encoded correctly.
+- **The Mini can lose track of commands (firmware, `ArduinoControl::handleI2CCommand`).** The first
+  byte of a command is read without the buffer wrap-around. When a command ends exactly at the end of
+  the 128-byte buffer, the next ones are misread. Estimated at about once every 30 on/off cycles in Auto mode.
+- **"Mils" is a misleading label.** It is tenths of a second (10 = 1 second), and it is ignored when
+  minutes or hours are set.
+- **"Lower val" on the settings screen has no effect.** It always shows 4/2/8 and is not saved, and the
+  firmware ignores those bytes.
+
+### 3. Steam generator: the next part of the project
+Osvaldo will explain the requirements. What exists today:
+- The settings screen stores humidity, temperature and timer. Nothing is sent to any device.
+- Both sides define, but do not implement, unit ids 3 steam power, 4 water in, 5 water out,
+  6 humidity sensor. The Java side also defines a second device, address 7, for water and fans.
+
+### 4. Merge
+Once the hardware works, merge `upgrade-java25-pi4j4` into `develop`.
+
+## I2C protocol
+
+The protocol stays as it is for now, so that the Mini and the Pi keep talking. A rewrite would
+change both sides together. The Java side was checked against the firmware sources.
+
+- Bus 1, device address 8. Unit 1 = RGB strip, unit 2 = starry sky.
+- The first byte sent is the length, which counts itself: `length, unit, command, parameters...`
+  (in the Java code `command[0]` is the address and is not sent as data).
+
+| Command | Parameters |
+|---|---|
+| 1 get values | none (firmware only, not implemented in Java) |
+| 2 manual | R G B |
+| 3 auto | max RGB, min RGB, speed RGB, start RGB, 3 timers |
+| 4 brightness | R G B |
+| 5 on/off | 1 or 0 |
+| 6 speed | R G B |
+| 7 reset timers | none |
+| 8 set timers | 3 timers |
+| 9 fade | on/off, direction, time in, time out (Java adds 3 bytes the firmware ignores) |
+
+- Answer: byte 0 = length, byte 1 = status: `00` ok, `FE` not ready, `FF` rejected.
+  Java reads up to 10 times, 50 ms apart.
+- A timer is 2 bytes: 2 bits of unit (0 seconds, 1 minutes, 2 hours, 3 days), 7 bits of value,
+  7 bits of the next smaller unit (tenths of a second when the unit is seconds).
+
+### Pi4J 4.0.2 pitfalls
+Use `I2CImplementation.DIRECT`.
+- `FILE` opens the device read-only, so every write fails, and it ignores offset and length.
+- `SMBUS` would change the framing seen by the Mini.
+
+## Code layout
+
+- `src/main/java/Steambath.java`: entry point
+- `src/main/java/it/lsoft/steambath/`
+  - `SteamBathManager`: main screen; `SteambathConfiguration`: settings screen
+  - `I2CComm`: builds the commands, handles status and retries
+  - `I2CTransport`: raw bytes; `Pi4jTransport` (real), `SimulatedTransport` (PC)
+  - `Commons/`: `Parameters` (settings), `ScreenDimmer`, `VirtualKeyboard` (keypad),
+    `NumericField` (validation), `Fonts` (bundled Arsenal font, SIL OFL)
+- `src/test/`: tests, and the reference I2C frames recorded from the old code
+- `deploy/`: scripts and service for the Pi
+
+## Build, run, deploy
+
+Needs JDK 25 or later. On the development PC it is in `~/.jdks/temurin-25`.
+
+    export JAVA_HOME=~/.jdks/temurin-25
+    mvn clean package        # build and test
+    deploy/deploy.sh         # build, test, copy to the Pi, restart the app if running
+
+Run without the Mini; commands go to `log/SteamBathManager.log` under the current directory:
+
+    java -Dsteambath.simulate=true -jar target/steamBathJava-0.0.1-SNAPSHOT.jar
+
+Run on the Pi with the window on the PC:
+
+    ssh -Y osvaldo@nebbiolo.local 'cd /opt/steambath && java -Dsteambath.simulate=true -jar steamBathJava.jar'
+
+The window has no border: tap "Edwin Jarvis, here to serve you" to quit.
+
+## The Pi
+
+Raspberry Pi 3 Model B+, Raspberry Pi OS Lite 64-bit (Debian 13). `sudo` asks for a password.
+
+- `deploy/setup-pi.sh` (already run): Java, X server, openbox, I2C, service. Safe to run again.
+- `deploy/set-static-ip.sh` (already run): fixed address, back to DHCP if the router is unreachable.
+  Reserve the address on the router too (MAC b8:27:eb:9e:8c:6a).
+- `steambath.service` starts X on tty7 and runs `/opt/steambath/session.sh`, which restarts the
+  application after a crash or a deploy. Quitting from the screen is meant to end the session.
+- Application and logs: `/opt/steambath`. Settings: `~/.steambath/config.txt`, created at first start
+  from the defaults in the jar and not touched by deploys.
+- `deploy.sh` does not update `/etc/systemd/system/steambath.service`: run `setup-pi.sh` again for that.
+
+## Behaviour to know about
+
+- **Dimming:** `[screen]` in the settings file: `dimAfterSecs` (300, 0 = never), `dotDiameterMm` (8),
+  `diagonalInches` (7). The dot size assumes 600x1024 pixels. The touch that wakes the screen is
+  swallowed. The backlight stays on.
+- **Numbers:** fields take digits only. Out-of-range values become the nearest allowed one, and an empty
+  field gets its previous value back. Colours 0-255, timers 0-127, fade 0-600 s (auto) and 30-7679 s (manual).
+- **I2C runs on the UI thread:** a Mini that is never ready blocks the screen for about half a second per command.
+- The "Music" section is only a title. `../Arduino/forno` is unrelated.

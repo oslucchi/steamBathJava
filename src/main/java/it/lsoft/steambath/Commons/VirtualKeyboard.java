@@ -57,6 +57,9 @@ public class VirtualKeyboard extends JFrame {
         setResizable(false);
 
     	initComponents();
+    	// All fields hold whole positive numbers: these keys would do nothing
+    	for (JLabel unused : new JLabel[] { keynumdivide, keynummult, keynumminus, keynumdot })
+    		unused.setVisible(false);
     	pack();
     }
     
@@ -468,11 +471,11 @@ public class VirtualKeyboard extends JFrame {
         keynumplus.setBackground(DEFAULT_KEY_COLOR);
         keynumplus.setForeground(java.awt.Color.white);
         keynumplus.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        keynumplus.setText("+");
+        keynumplus.setText("Del");
         keynumplus.setFocusable(false);
         keynumplus.setMaximumSize(new java.awt.Dimension(40, 40));
         keynumplus.setMinimumSize(new java.awt.Dimension(40, 40));
-        keynumplus.setName("0x6B"); // NOI18N
+        keynumplus.setName("0x08"); // NOI18N
         keynumplus.setOpaque(true);
         keynumplus.setPreferredSize(new java.awt.Dimension(40, 40));
         keynumplus.addMouseListener(new java.awt.event.MouseAdapter() {

@@ -13,6 +13,7 @@ import javax.swing.SwingConstants;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
+import it.lsoft.steambath.Commons.NumericField;
 import it.lsoft.steambath.Commons.Parameters;
 import it.lsoft.steambath.Commons.VirtualKeyboard;
 import it.lsoft.steambath.Commons.Visualizer;
@@ -95,6 +96,39 @@ public class SteambathConfiguration
 	public SteambathConfiguration() 
 	{
 		initialize();
+		limitFields();
+	}
+
+	private void limitFields()
+	{
+		for (Component c : getComponents())
+		{
+			if (!(c instanceof JTextField field))
+			{
+				continue;
+			}
+			String name = field.getName();
+			if (findComponentByName(name.replaceAll("Val", "")) instanceof JSlider slider)
+			{
+				NumericField.limit(field, slider.getMinimum(), slider.getMaximum());
+			}
+			else if (field == fadeTmrAuto)
+			{
+				NumericField.limit(field, 0, 600); // seconds, same bound as Parameters
+			}
+			else if (field == fadeTmrManual)
+			{
+				NumericField.limit(field, 30, 127 * 60 + 59); // 7 bits for the minutes
+			}
+			else if (name.contains("Tmr"))
+			{
+				NumericField.limit(field, 0, 127); // 7 bits in the I2C protocol
+			}
+			else
+			{
+				NumericField.limit(field, 0, 255);
+			}
+		}
 	}
 
 	public void setVisualizer(Visualizer v)
@@ -722,38 +756,38 @@ public class SteambathConfiguration
 				parms.setLightsElement(Parameters.BLUE, Parameters.MAX, lightsBlueMax.getValue());
 				parms.setLightsElement(Parameters.BLUE, Parameters.SPEED, lightsBlueSpeed.getValue());
 
-				parms.setStarryTimers(Parameters.RED, Parameters.HOURS, starryRedTmrHoursVal.getText());
-				parms.setStarryTimers(Parameters.RED, Parameters.MINS, starryRedTmrMinsVal.getText());
-				parms.setStarryTimers(Parameters.RED, Parameters.SECS, starryRedTmrSecsVal.getText());
-				parms.setStarryTimers(Parameters.RED, Parameters.TENTH_OF_MILS, starryRedTmrMilsVal.getText());
-				parms.setStarryTimers(Parameters.GREEN, Parameters.HOURS, starryGreenTmrHoursVal.getText());
-				parms.setStarryTimers(Parameters.GREEN, Parameters.MINS, starryGreenTmrMinsVal.getText());
-				parms.setStarryTimers(Parameters.GREEN, Parameters.SECS, starryGreenTmrSecsVal.getText());
-				parms.setStarryTimers(Parameters.GREEN, Parameters.TENTH_OF_MILS, starryGreenTmrMilsVal.getText());
-				parms.setStarryTimers(Parameters.BLUE, Parameters.HOURS, starryBlueTmrHoursVal.getText());
-				parms.setStarryTimers(Parameters.BLUE, Parameters.MINS, starryBlueTmrMinsVal.getText());
-				parms.setStarryTimers(Parameters.BLUE, Parameters.SECS, starryBlueTmrSecsVal.getText());
-				parms.setStarryTimers(Parameters.BLUE, Parameters.TENTH_OF_MILS, starryBlueTmrMilsVal.getText());
+				parms.setStarryTimers(Parameters.RED, Parameters.HOURS, String.valueOf(NumericField.commit(starryRedTmrHoursVal)));
+				parms.setStarryTimers(Parameters.RED, Parameters.MINS, String.valueOf(NumericField.commit(starryRedTmrMinsVal)));
+				parms.setStarryTimers(Parameters.RED, Parameters.SECS, String.valueOf(NumericField.commit(starryRedTmrSecsVal)));
+				parms.setStarryTimers(Parameters.RED, Parameters.TENTH_OF_MILS, String.valueOf(NumericField.commit(starryRedTmrMilsVal)));
+				parms.setStarryTimers(Parameters.GREEN, Parameters.HOURS, String.valueOf(NumericField.commit(starryGreenTmrHoursVal)));
+				parms.setStarryTimers(Parameters.GREEN, Parameters.MINS, String.valueOf(NumericField.commit(starryGreenTmrMinsVal)));
+				parms.setStarryTimers(Parameters.GREEN, Parameters.SECS, String.valueOf(NumericField.commit(starryGreenTmrSecsVal)));
+				parms.setStarryTimers(Parameters.GREEN, Parameters.TENTH_OF_MILS, String.valueOf(NumericField.commit(starryGreenTmrMilsVal)));
+				parms.setStarryTimers(Parameters.BLUE, Parameters.HOURS, String.valueOf(NumericField.commit(starryBlueTmrHoursVal)));
+				parms.setStarryTimers(Parameters.BLUE, Parameters.MINS, String.valueOf(NumericField.commit(starryBlueTmrMinsVal)));
+				parms.setStarryTimers(Parameters.BLUE, Parameters.SECS, String.valueOf(NumericField.commit(starryBlueTmrSecsVal)));
+				parms.setStarryTimers(Parameters.BLUE, Parameters.TENTH_OF_MILS, String.valueOf(NumericField.commit(starryBlueTmrMilsVal)));
 				
-				parms.setLightsTimers(Parameters.RED, Parameters.HOURS, lightsRedTmrHoursVal.getText());
-				parms.setLightsTimers(Parameters.RED, Parameters.MINS, lightsRedTmrMinsVal.getText());
-				parms.setLightsTimers(Parameters.RED, Parameters.SECS, lightsRedTmrSecsVal.getText());
-				parms.setLightsTimers(Parameters.RED, Parameters.TENTH_OF_MILS, lightsRedTmrMilsVal.getText());
-				parms.setLightsTimers(Parameters.GREEN, Parameters.HOURS, lightsGreenTmrHoursVal.getText());
-				parms.setLightsTimers(Parameters.GREEN, Parameters.MINS, lightsGreenTmrMinsVal.getText());
-				parms.setLightsTimers(Parameters.GREEN, Parameters.SECS, lightsGreenTmrSecsVal.getText());
-				parms.setLightsTimers(Parameters.GREEN, Parameters.TENTH_OF_MILS, lightsGreenTmrMilsVal.getText());
-				parms.setLightsTimers(Parameters.BLUE, Parameters.HOURS, lightsBlueTmrHoursVal.getText());
-				parms.setLightsTimers(Parameters.BLUE, Parameters.MINS, lightsBlueTmrMinsVal.getText());
-				parms.setLightsTimers(Parameters.BLUE, Parameters.SECS, lightsBlueTmrSecsVal.getText());
-				parms.setLightsTimers(Parameters.BLUE, Parameters.TENTH_OF_MILS, lightsBlueTmrMilsVal.getText());
+				parms.setLightsTimers(Parameters.RED, Parameters.HOURS, String.valueOf(NumericField.commit(lightsRedTmrHoursVal)));
+				parms.setLightsTimers(Parameters.RED, Parameters.MINS, String.valueOf(NumericField.commit(lightsRedTmrMinsVal)));
+				parms.setLightsTimers(Parameters.RED, Parameters.SECS, String.valueOf(NumericField.commit(lightsRedTmrSecsVal)));
+				parms.setLightsTimers(Parameters.RED, Parameters.TENTH_OF_MILS, String.valueOf(NumericField.commit(lightsRedTmrMilsVal)));
+				parms.setLightsTimers(Parameters.GREEN, Parameters.HOURS, String.valueOf(NumericField.commit(lightsGreenTmrHoursVal)));
+				parms.setLightsTimers(Parameters.GREEN, Parameters.MINS, String.valueOf(NumericField.commit(lightsGreenTmrMinsVal)));
+				parms.setLightsTimers(Parameters.GREEN, Parameters.SECS, String.valueOf(NumericField.commit(lightsGreenTmrSecsVal)));
+				parms.setLightsTimers(Parameters.GREEN, Parameters.TENTH_OF_MILS, String.valueOf(NumericField.commit(lightsGreenTmrMilsVal)));
+				parms.setLightsTimers(Parameters.BLUE, Parameters.HOURS, String.valueOf(NumericField.commit(lightsBlueTmrHoursVal)));
+				parms.setLightsTimers(Parameters.BLUE, Parameters.MINS, String.valueOf(NumericField.commit(lightsBlueTmrMinsVal)));
+				parms.setLightsTimers(Parameters.BLUE, Parameters.SECS, String.valueOf(NumericField.commit(lightsBlueTmrSecsVal)));
+				parms.setLightsTimers(Parameters.BLUE, Parameters.TENTH_OF_MILS, String.valueOf(NumericField.commit(lightsBlueTmrMilsVal)));
 				
 				parms.setHumidity((int)humidity.getValue());
 				parms.setTemperature((int)temperature.getValue());
 				parms.setTimer((int)timer.getValue());
 				
-				parms.setLightsFadeTimers(Parameters.FADETMR_AUTO, fadeTmrAuto.getText());
-				parms.setLightsFadeTimers(Parameters.FADETMR_MANUAL, fadeTmrManual.getText());
+				parms.setLightsFadeTimers(Parameters.FADETMR_AUTO, String.valueOf(NumericField.commit(fadeTmrAuto)));
+				parms.setLightsFadeTimers(Parameters.FADETMR_MANUAL, String.valueOf(NumericField.commit(fadeTmrManual)));
 				
 				parms.save();
 				if (keyb != null)
@@ -1272,7 +1306,6 @@ public class SteambathConfiguration
 		fadeTmrManual.setColumns(10);
 		fadeTmrManual.setBounds(147, 690, 58, 34);
 		fadeTmrManual.setText(String.valueOf(parms.getLightsFadeTimers()[Parameters.FADETMR_MANUAL]));
-		fadeTmrManual.addFocusListener(this);
 		fadeTmrManual.addActionListener(this);
 		fadeTmrManual.addFocusListener(this);
 		add(fadeTmrManual);
@@ -1376,6 +1409,9 @@ public class SteambathConfiguration
 		if (e.getSource().getClass().getName().compareTo("javax.swing.JTextField") == 0)
 		{
 			JTextField source = (JTextField)e.getSource();
+			NumericField.commit(source);
+			if (keyb != null)
+				keyb.dispose();
 			keyb = new VirtualKeyboard();
 			int x = source.getX();
 			if (x + keyb.getSize().width > getSize().getWidth())
@@ -1400,18 +1436,12 @@ public class SteambathConfiguration
 		if (e.getSource().getClass().getName().compareTo("javax.swing.JTextField") == 0)
 		{
 			JTextField source = (JTextField)e.getSource();
+			int value = NumericField.commit(source);
 			Object o = findComponentByName(source.getName().replaceAll("Val", ""));
 			if ((o != null) && o.getClass().getName().compareTo("javax.swing.JSlider") == 0)
 			{
 				JSlider slider = (JSlider) o;
-				if (slider != null)
-				{
-					if (Integer.parseInt(source.getText()) > slider.getMaximum())
-						source.setText(String.valueOf(slider.getMaximum()));
-					if (Integer.parseInt(source.getText()) < slider.getMinimum())
-						source.setText(String.valueOf(slider.getMinimum()));
-					slider.setValue(Integer.parseInt(source.getText()));
-				}
+				slider.setValue(value);
 			}
 		}
 		if (keyb != null)

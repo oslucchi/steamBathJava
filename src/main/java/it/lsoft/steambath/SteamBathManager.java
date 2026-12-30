@@ -22,6 +22,7 @@ import javax.swing.JToggleButton;
 
 
 // import chrriis.dj.nativeswing.swtimpl.components.JWebBrowser;
+import it.lsoft.steambath.Commons.NumericField;
 import it.lsoft.steambath.Commons.Parameters;
 import it.lsoft.steambath.Commons.TimerHandler;
 import it.lsoft.steambath.Commons.VirtualKeyboard;
@@ -72,6 +73,11 @@ public class SteamBathManager
 	{
 		this.i2c = i2c;
 		initialize();
+		for (JTextField field : new JTextField[] { starryManRedVal, starryManGreenVal, starryManBlueVal,
+				lightsManRedVal, lightsManGreenVal, lightsManBlueVal })
+		{
+			NumericField.limit(field, 0, 255);
+		}
 	}
 
 	public void setVisualizer(Visualizer v)
@@ -220,9 +226,9 @@ public class SteamBathManager
 			public void actionPerformed(ActionEvent e) {
 				if (rdbtnStarryManual.isSelected())
 				{
-					parms.setStarryManual(Parameters.RED, Integer.valueOf(starryManRedVal.getText()));
-					parms.setStarryManual(Parameters.GREEN, Integer.valueOf(starryManGreenVal.getText()));
-					parms.setStarryManual(Parameters.BLUE, Integer.valueOf(starryManBlueVal.getText()));
+					parms.setStarryManual(Parameters.RED, NumericField.commit(starryManRedVal));
+					parms.setStarryManual(Parameters.GREEN, NumericField.commit(starryManGreenVal));
+					parms.setStarryManual(Parameters.BLUE, NumericField.commit(starryManBlueVal));
 					parms.save();
 					starrySaveManual.setSelected(false);
 					if (tglbtnStarrySky.isSelected())
@@ -382,9 +388,9 @@ public class SteamBathManager
 			public void actionPerformed(ActionEvent e) {
 				if (rdbtnLightsManual.isSelected())
 				{
-					parms.setLightsManual(Parameters.RED, Integer.valueOf(lightsManRedVal.getText()));
-					parms.setLightsManual(Parameters.GREEN, Integer.valueOf(lightsManGreenVal.getText()));
-					parms.setLightsManual(Parameters.BLUE, Integer.valueOf(lightsManBlueVal.getText()));
+					parms.setLightsManual(Parameters.RED, NumericField.commit(lightsManRedVal));
+					parms.setLightsManual(Parameters.GREEN, NumericField.commit(lightsManGreenVal));
+					parms.setLightsManual(Parameters.BLUE, NumericField.commit(lightsManBlueVal));
 					parms.save();
 					lightsSaveManual.setSelected(false);
 					if (tglbtnCabinLights.isSelected())
@@ -634,7 +640,7 @@ public class SteamBathManager
 	public void actionPerformed(ActionEvent e)
 	{
 		JTextField source = (JTextField)e.getSource();
-		if (Integer.parseInt(source.getText()) != iniValue)
+		if (NumericField.commit(source) != iniValue)
 		{
 			valuesChanged = true;
 		}
@@ -644,6 +650,9 @@ public class SteamBathManager
 	@Override
 	public void focusGained(FocusEvent e) {
 		JTextField source = (JTextField)e.getSource();
+		iniValue = NumericField.commit(source);
+		if (keyb != null)
+			keyb.dispose();
 		keyb = new VirtualKeyboard();
 		int x = source.getX();
 		if (x + keyb.getSize().width > getSize().getWidth())
@@ -660,11 +669,12 @@ public class SteamBathManager
 		keyb.setVisible(true);
 
 		source.selectAll();
-		iniValue = Integer.parseInt(source.getText());
+		
 	}
 
 	@Override
 	public void focusLost(FocusEvent e) {
+		NumericField.commit((JTextField)e.getSource());
 		if (keyb != null)
 		{
 			keyb.setVisible(true);
