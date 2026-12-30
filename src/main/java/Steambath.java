@@ -62,6 +62,8 @@ public class Steambath {
 		container.setFocusable(false);
 		container.setVisible(true);
 
+		sm.startWatchingMini();
+
 		Parameters parms = Parameters.getInstance("/conf/config.txt");
 		double pixelsPerMm = Math.hypot(600, 1024) / (parms.getScreenDiagonalInches() * 25.4);
 		new ScreenDimmer(container.getRootPane(), parms.getDimAfterSecs() * 1000,

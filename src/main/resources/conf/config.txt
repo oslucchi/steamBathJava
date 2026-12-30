@@ -80,3 +80,6 @@ minBlueVal = 8
 dimAfterSecs = 300
 dotDiameterMm = 8
 diagonalInches = 7
+
+[mini]
+statusSecs = 30

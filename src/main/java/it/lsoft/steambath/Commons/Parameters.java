@@ -53,6 +53,7 @@ public class Parameters
 	int dimAfterSecs;
 	double dimDotMm;
 	double screenDiagonalInches;
+	int statusSecs;
 
 	int[] lightsFadeTimer = new int[2];
 	int[] lightsFadeLowerBound = new int[3];
@@ -106,6 +107,7 @@ public class Parameters
 			settings = new Wini();
 		}
 		int replaced = 0;
+		boolean damaged = !settings.containsKey("starry");
 		for (String section : defaults.keySet())
 		{
 			for (String key : defaults.get(section).keySet())
@@ -115,14 +117,19 @@ public class Parameters
 				{
 					settings.put(section, key, defaults.get(section, key));
 					replaced++;
+					damaged |= value != null; // merely missing: added by a newer version
 				}
 			}
 		}
 		if (replaced > 0)
 		{
-			Path damaged = file.resolveSibling(file.getFileName() + ".damaged");
-			Files.copy(file, damaged, StandardCopyOption.REPLACE_EXISTING);
-			logger.warn(replaced + " settings missing or invalid in " + file + ", defaults used. Old file kept as " + damaged);
+			if (damaged)
+			{
+				Path copy = file.resolveSibling(file.getFileName() + ".damaged");
+				Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
+				logger.warn(file + " was damaged, old file kept as " + copy);
+			}
+			logger.warn(replaced + " settings missing or invalid in " + file + ", defaults used");
 			store(settings);
 		}
 		return settings;
@@ -253,6 +260,7 @@ public class Parameters
 		dimAfterSecs = Integer.parseInt(getOrDefault("screen", "dimAfterSecs", "300"));
 		dimDotMm = Double.parseDouble(getOrDefault("screen", "dotDiameterMm", "8"));
 		screenDiagonalInches = Double.parseDouble(getOrDefault("screen", "diagonalInches", "7"));
+		statusSecs = Math.max(1, Integer.parseInt(getOrDefault("mini", "statusSecs", "30")));
 
 		if ((lightsFadeTimer[0] = Integer.parseInt(ini.get("fade", "timerAuto"))) > 600)
 		{
@@ -280,6 +288,11 @@ public class Parameters
 
 	public double getDimDotMm() {
 		return dimDotMm;
+	}
+
+	/** Seconds between two checks of what the Mini is really doing */
+	public int getStatusSecs() {
+		return statusSecs;
 	}
 
 	public double getScreenDiagonalInches() {

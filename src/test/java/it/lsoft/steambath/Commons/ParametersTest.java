@@ -64,4 +64,19 @@ class ParametersTest
 		assertArrayEquals(before, Files.readAllBytes(file));
 		assertFalse(Files.exists(dir.resolve("config.txt.damaged")));
 	}
+
+	/** The file of an installation made before [mini] existed. */
+	@Test
+	void anOlderFileGetsTheNewSettingsWithoutBeingCalledDamaged() throws IOException
+	{
+		read();
+		String older = Files.readString(file).replaceAll("(?s)\\[mini\\]\\s+statusSecs = 30\\s*", "").replace("redMax = 224", "redMax = 99");
+		assertFalse(older.contains("mini"));
+		Files.writeString(file, older);
+		Parameters p = read();
+		assertEquals(30, p.getStatusSecs());
+		assertEquals(99, p.getStarry()[Parameters.RED][Parameters.MAX]);
+		assertTrue(Files.readString(file).contains("statusSecs"));
+		assertFalse(Files.exists(dir.resolve("config.txt.damaged")));
+	}
 }

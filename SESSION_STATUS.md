@@ -20,13 +20,14 @@ In both repositories `master` is older than `develop`: do not start from it.
 | Java 25, Pi4J 4.0.2 | done, deployed to the Pi |
 | Command bytes identical to the previous version, except the timer fix | covered by tests |
 | Mini losing sync | fixed in the firmware, tested in a simulation on the PC, **Mini not flashed yet** |
+| Buttons show the real state | done on both sides, tested on the PC with the real firmware code; **needs the new firmware**, not tried on the hardware |
 | Main screen, lights on/off | work on the real hardware (2026-12-30, old Mini firmware) |
 | Keypad with Del, number validation, dimming | tested on a virtual display, not on the touchscreen |
 | Static address | active (Wi-Fi only) |
 | Start at boot | works |
 | Exchange with the real Mini | works; address 08 answers |
 | Settings after a power cut | fixed after a real failure; not retested with a real power cut |
-| Screen rotation | script ready, **to be run**: the screen is mounted vertically |
+| Screen rotation | done on the Pi (the screen is mounted vertically) |
 | Power supply | **too weak**: the Pi reports low voltage and slows down |
 | Steam generator | **not started**, see below |
 
@@ -35,20 +36,25 @@ In both repositories `master` is older than `develop`: do not start from it.
 ### 1. Finish the hardware setup
 1. **Power.** `vcgencmd get_throttled` must answer `0x0` (it was `0x50005`). Use a 5V supply of at least
    2.5A with a short cable, and preferably power the display separately.
-2. **Rotation.** The display is 1024x600 and the application needs it vertical. Until then Save and Cancel
-   on the settings screen are off the bottom. On the Pi, as root:
-   `/home/osvaldo/steambath-setup/rotate-screen.sh left` (or `right` if upside down). It turns the picture
-   and the touch together. The picture was tested, the touch was not.
+2. **Rotation: done.** If it is ever upside down, on the Pi as root:
+   `/home/osvaldo/steambath-setup/rotate-screen.sh left` (or `right`). It turns picture and touch together.
 3. **Touchscreen.** Try the keypad, saving the settings, and the dimming after 5 minutes.
 4. Shut down with `sudo poweroff` before unplugging.
 
 ### 2. Flash the Mini (planned for 2026-12-31)
 Until then it can still lose sync: restart the Mini if it stops answering.
+On 2026-12-30 at 21:08 it stopped again, at the first status request of the new application: rejected, then
+both I2C lines held low. Most likely the same bug (replaying recorded commands, the old firmware crashes at
+some points of its history at the next message, whatever it is; the new one never does), but a Mini
+without power would look the same. Power it off and on.
 
 A Pro Mini needs a USB-serial adapter (FTDI type) on its programming pins. Then:
 
     cd ../lights
     ./flash.sh /dev/ttyUSB0      # without a port it only builds
+
+Then restart the application (or the Pi): with the old firmware it stops asking for the status until it
+is restarted. To check, switch a light on and restart the Mini: within 30 seconds the button goes off.
 
 The default board is a Pro Mini 5V/16 MHz with an ATmega328. Osvaldo believes this is the one, **to be
 checked on the board**; see the top of the script for the others. After flashing, the on-board LED should
@@ -69,8 +75,6 @@ To check the timers, set one to 10 seconds and time it.
   bytes, so 10 seconds were read as 20 and 5 minutes as 9. The protocol did not change.
 
 #### Still open
-- **Buttons do not show the real state.** They change even if the command failed. The Mini cannot report
-  on/off yet: command 1 returns only the RGB values.
 - **"Lower val" on the settings screen** always shows 4/2/8 and is not saved. The firmware does use
   these values when fading out; they can only be changed in `config.txt` (`[fade]`, `min...Val`).
 
@@ -94,7 +98,7 @@ change both sides together. The Java side was checked against the firmware sourc
 
 | Command | Parameters |
 |---|---|
-| 1 get values | none (firmware only, not implemented in Java) |
+| 1 status | none. Answer: `8, 00, R, G, B, on, mode (0 manual, 1 auto), fading (0 no, 1 in, 2 out)`. The old firmware answers only `5, 00, R, G, B` |
 | 2 manual | R G B |
 | 3 auto | max RGB, min RGB, speed RGB, start RGB, 3 timers |
 | 4 brightness | R G B |
@@ -121,6 +125,7 @@ Use `I2CImplementation.DIRECT`.
 - `src/main/java/it/lsoft/steambath/`
   - `SteamBathManager`: main screen; `SteambathConfiguration`: settings screen
   - `I2CComm`: builds the commands, handles status and retries
+  - `MiniLink`: runs all I2C in one background thread and asks for the status (`LightStatus`)
   - `I2CTransport`: raw bytes; `Pi4jTransport` (real), `SimulatedTransport` (PC)
   - `Commons/`: `Parameters` (settings), `ScreenDimmer`, `VirtualKeyboard` (keypad),
     `NumericField` (validation), `Fonts` (bundled Arsenal font, SIL OFL)
@@ -156,7 +161,7 @@ Raspberry Pi 3 Model B+, Raspberry Pi OS Lite 64-bit (Debian 13). `sudo` asks fo
   application after a crash or a deploy. Quitting from the screen is meant to end the session.
 - Application and logs: `/opt/steambath`. Settings: `~/.steambath/config.txt`, created at first start
   from the defaults in the jar and not touched by deploys. Missing or invalid values are replaced by the
-  defaults and the old file is kept as `config.txt.damaged`.
+  defaults; a file with invalid values is also kept as `config.txt.damaged`.
 - `deploy.sh` does not update `/etc/systemd/system/steambath.service`: run `setup-pi.sh` again for that.
 
 ## Behaviour to know about
@@ -166,5 +171,11 @@ Raspberry Pi 3 Model B+, Raspberry Pi OS Lite 64-bit (Debian 13). `sudo` asks fo
   swallowed. The backlight stays on.
 - **Numbers:** fields take digits only. Out-of-range values become the nearest allowed one, and an empty
   field gets its previous value back. Colours 0-255, timers 0-127, fade 0-600 s (auto) and 30-7679 s (manual).
-- **I2C runs on the UI thread:** a Mini that is never ready blocks the screen for about half a second per command.
+- **Buttons follow the Mini:** a tap locks the controls until the Mini confirms; if it does not, the button
+  stays as it was and a red message appears. The real state is also read at startup, after a failure, after
+  switching Fade, and every `statusSecs` (30, section `[mini]` of the settings file). With the old
+  firmware only the confirmation works: every extra message brings its loss of sync closer, so the
+  application asks once and stops.
+- **While Fade is on** the light buttons are locked and Auto/Manual is not updated: the Mini alternates
+  the two by itself. Switching Fade off leaves both lights in Auto.
 - The "Music" section is only a title. `../Arduino/forno` is unrelated.

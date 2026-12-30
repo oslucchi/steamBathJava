@@ -6,12 +6,12 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
-import java.awt.event.ItemEvent;
-import java.awt.event.ItemListener;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.imageio.ImageIO;
 import javax.swing.ButtonGroup;
@@ -36,7 +36,7 @@ import org.apache.log4j.Logger;
 
 public class SteamBathManager 
 	extends JPanel
-	implements  MouseListener, ItemListener, FocusListener, ActionListener
+	implements  MouseListener, FocusListener, ActionListener
 {
 	final static Logger logger = Logger.getLogger(SteamBathManager.class);
 	Parameters parms = Parameters.getInstance("/conf/config.txt");
@@ -61,7 +61,10 @@ public class SteamBathManager
 	private VirtualKeyboard keyb;
 	private boolean valuesChanged = false;
 	private int iniValue;
-	private byte[] request = new byte[4];
+	private final MiniLink link;
+	private Unit starry, lights;
+	private JLabel message;
+	private boolean busy = false;
 	
 	/**
 	 * Create the application.
@@ -72,6 +75,7 @@ public class SteamBathManager
 	public SteamBathManager(I2CComm i2c) throws IOException, InterruptedException 
 	{
 		this.i2c = i2c;
+		this.link = new MiniLink(i2c, () -> message.setText(""));
 		initialize();
 		for (JTextField field : new JTextField[] { starryManRedVal, starryManGreenVal, starryManBlueVal,
 				lightsManRedVal, lightsManGreenVal, lightsManBlueVal })
@@ -129,39 +133,7 @@ public class SteamBathManager
 		tglFade.setFont(new Font("Dialog", Font.PLAIN, 18));
 		tglFade.setBackground(Color.WHITE);
 		tglFade.setBounds(32, 536, 146, 48);
-		tglFade.addActionListener(new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				try 
-				{
-					if (tglFade.isSelected())
-					{
-						request[0] = 1;
-						request[1] = 2;
-						i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_RGBSTRIPE, 
-										I2CComm.LEDRGB_FADE_IN_OUT, request, parms);
-						request[1] = 1;
-						i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_STARRYSKY, 
-										I2CComm.LEDRGB_FADE_IN_OUT, request, parms);
-					}
-					else
-					{
-						request[0] = 0;
-						request[1] = 0;
-						i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_RGBSTRIPE, 
-										I2CComm.LEDRGB_FADE_IN_OUT, request, parms);
-						request[1] = 0;
-						i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_STARRYSKY, 
-										I2CComm.LEDRGB_FADE_IN_OUT, request, parms);
-					}
-				} 
-				catch (IOException | InterruptedException e1) 
-				{
-					// TODO implement logger
-		    		logger.error(e1);
-				}
-			}
-		});
+		tglFade.addActionListener(e -> fadeTapped());
 		add(tglFade);
 
 		tglbtnStarrySky = new JToggleButton("Starry sky");
@@ -169,7 +141,7 @@ public class SteamBathManager
 		tglbtnStarrySky.setBackground(Color.WHITE);
 		tglbtnStarrySky.setFont(new Font("Arsenal", Font.PLAIN, 18));
 		tglbtnStarrySky.setBounds(32, 295, 146, 48);
-		tglbtnStarrySky.addItemListener(this);
+		tglbtnStarrySky.addActionListener(e -> lightTapped(starry));
 		tglbtnStarrySky.setName("starryCommand");
 		add(tglbtnStarrySky);
 		
@@ -221,31 +193,7 @@ public class SteamBathManager
 		starrySaveManual.setFont(new Font("Arsenal", Font.PLAIN, 18));
 		starrySaveManual.setBackground(Color.WHITE);
 		starrySaveManual.setBounds(375, 329, 109, 25);
-		starrySaveManual.addActionListener( new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				if (rdbtnStarryManual.isSelected())
-				{
-					parms.setStarryManual(Parameters.RED, NumericField.commit(starryManRedVal));
-					parms.setStarryManual(Parameters.GREEN, NumericField.commit(starryManGreenVal));
-					parms.setStarryManual(Parameters.BLUE, NumericField.commit(starryManBlueVal));
-					parms.save();
-					starrySaveManual.setSelected(false);
-					if (tglbtnStarrySky.isSelected())
-					{
-						try {
-							request[0] = 1;
-							i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_STARRYSKY, 
-											  I2CComm.LEDRGB_SET_BRIGHTNESS, request, parms);
-						}
-						catch(IOException | InterruptedException e1)
-						{
-				    		logger.error(e1);
-						}
-					}
-				}
-			}
-		});
+		starrySaveManual.addActionListener(e -> saveManualTapped(starry));
 		add(starrySaveManual);
 		
 		rdbtnStarryAuto = new JRadioButton("Auto");
@@ -253,40 +201,8 @@ public class SteamBathManager
 		rdbtnStarryAuto.setBackground(Color.WHITE);
 		rdbtnStarryAuto.setSelected(true);
 		rdbtnStarryAuto.setFont(new Font("Arsenal", Font.PLAIN, 18));
-		rdbtnStarryAuto.setBounds(189, 291, 149, 23);
-		rdbtnStarryAuto.addActionListener(new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				lblStarryManRed.setVisible(false);
-				lblStarryManGreen.setVisible(false);
-				lblStarryManBlue.setVisible(false);
-				starryManRedVal.setVisible(false);
-				starryManGreenVal.setVisible(false);
-				starryManBlueVal.setVisible(false);
-				starrySaveManual.setVisible(false);
-				if (valuesChanged)
-				{
-					parms.save();
-					valuesChanged = false;
-				}
-				if (tglbtnStarrySky.isSelected())
-				{
-					try 
-					{
-						request[0] = 1;
-						i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_STARRYSKY, 
-								I2CComm.LEDRGB_SET_TIMERS, request, parms);
-						i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_STARRYSKY, 
-								I2CComm.LEDRGB_SET_AUTO, request, parms);
-					}
-					catch (IOException | InterruptedException e1) 
-					{
-						// TODO Auto-generated catch block
-			    		logger.error(e1);
-					}
-				}
-			}
-		});
+		rdbtnStarryAuto.setBounds(189, 291, 87, 23);
+		rdbtnStarryAuto.addActionListener(e -> modeTapped(starry, true));
 		add(rdbtnStarryAuto);
 		
 		rdbtnStarryManual = new JRadioButton("Manual");
@@ -294,32 +210,7 @@ public class SteamBathManager
 		rdbtnStarryManual.setBackground(Color.WHITE);
 		rdbtnStarryManual.setFont(new Font("Arsenal", Font.PLAIN, 18));
 		rdbtnStarryManual.setBounds(189, 325, 87, 23);
-		rdbtnStarryManual.addActionListener(new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				lblStarryManRed.setVisible(true);
-				lblStarryManGreen.setVisible(true);
-				lblStarryManBlue.setVisible(true);
-				starryManRedVal.setVisible(true);
-				starryManGreenVal.setVisible(true);
-				starryManBlueVal.setVisible(true);
-				starrySaveManual.setVisible(true);
-				if (tglbtnStarrySky.isSelected())
-				{
-					try 
-					{
-						request[0] = 1;
-						i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_STARRYSKY, 
-								I2CComm.LEDRGB_SET_MANUAL, request, parms);	
-					}
-					catch (IOException | InterruptedException e1) 
-					{
-						// TODO Auto-generated catch block
-			    		logger.error(e1);
-					}
-				}
-			}
-		});
+		rdbtnStarryManual.addActionListener(e -> modeTapped(starry, false));
 		add(rdbtnStarryManual);
 		
 		ButtonGroup bgStarry = new ButtonGroup();    
@@ -331,7 +222,7 @@ public class SteamBathManager
 		tglbtnCabinLights.setBackground(Color.WHITE);
 		tglbtnCabinLights.setFont(new Font("Arsenal", Font.PLAIN, 18));
 		tglbtnCabinLights.setBounds(32, 403, 146, 48);
-		tglbtnCabinLights.addItemListener(this);
+		tglbtnCabinLights.addActionListener(e -> lightTapped(lights));
 		tglbtnCabinLights.setName("lightsCommand");
 		add(tglbtnCabinLights);
 		
@@ -383,31 +274,7 @@ public class SteamBathManager
 		lightsSaveManual.setFont(new Font("Arsenal", Font.PLAIN, 18));
 		lightsSaveManual.setBackground(Color.WHITE);
 		lightsSaveManual.setBounds(375, 448, 109, 25);
-		lightsSaveManual.addActionListener( new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				if (rdbtnLightsManual.isSelected())
-				{
-					parms.setLightsManual(Parameters.RED, NumericField.commit(lightsManRedVal));
-					parms.setLightsManual(Parameters.GREEN, NumericField.commit(lightsManGreenVal));
-					parms.setLightsManual(Parameters.BLUE, NumericField.commit(lightsManBlueVal));
-					parms.save();
-					lightsSaveManual.setSelected(false);
-					if (tglbtnCabinLights.isSelected())
-					{
-						try {
-							request[0] = 1;
-							i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_RGBSTRIPE, 
-											  I2CComm.LEDRGB_SET_BRIGHTNESS, request, parms);
-						}
-						catch(IOException | InterruptedException e1)
-						{
-				    		logger.error(e1);
-						}
-					}
-				}
-			}
-		});
+		lightsSaveManual.addActionListener(e -> saveManualTapped(lights));
 		add(lightsSaveManual);
 
 		rdbtnLightsAuto = new JRadioButton("Auto");
@@ -415,40 +282,8 @@ public class SteamBathManager
 		rdbtnLightsAuto.setBackground(Color.WHITE);
 		rdbtnLightsAuto.setSelected(true);
 		rdbtnLightsAuto.setFont(new Font("Arsenal", Font.PLAIN, 18));
-		rdbtnLightsAuto.setBounds(189, 403, 149, 23);
-		rdbtnLightsAuto.addActionListener(new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				lblLightsManRed.setVisible(false);
-				lblLightsManGreen.setVisible(false);
-				lblLightsManBlue.setVisible(false);
-				lightsManRedVal.setVisible(false);
-				lightsManGreenVal.setVisible(false);
-				lightsManBlueVal.setVisible(false);
-				lightsSaveManual.setVisible(false);
-				if (valuesChanged)
-				{
-					parms.save();
-					valuesChanged = false;
-				}
-				if (tglbtnCabinLights.isSelected())
-				{
-					try 
-					{
-						request[0] = 1;
-						i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_RGBSTRIPE, 
-								I2CComm.LEDRGB_SET_TIMERS, request, parms);
-						i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_RGBSTRIPE, 
-								I2CComm.LEDRGB_SET_AUTO, request, parms);
-					}
-					catch (IOException | InterruptedException e1) 
-					{
-						// TODO Auto-generated catch block
-			    		logger.error(e1);
-					}
-				}
-			}
-		});
+		rdbtnLightsAuto.setBounds(189, 403, 87, 23);
+		rdbtnLightsAuto.addActionListener(e -> modeTapped(lights, true));
 		add(rdbtnLightsAuto);
 		
 		rdbtnLightsManual = new JRadioButton("Manual");
@@ -456,52 +291,27 @@ public class SteamBathManager
 		rdbtnLightsManual.setBackground(Color.WHITE);
 		rdbtnLightsManual.setFont(new Font("Arsenal", Font.PLAIN, 18));
 		rdbtnLightsManual.setBounds(189, 436, 87, 23);
-		rdbtnLightsManual.addActionListener(new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				lblLightsManRed.setVisible(true);
-				lblLightsManGreen.setVisible(true);
-				lblLightsManBlue.setVisible(true);
-				lightsManRedVal.setVisible(true);
-				lightsManGreenVal.setVisible(true);
-				lightsManBlueVal.setVisible(true);
-				lightsSaveManual.setVisible(true);
-				if (tglbtnCabinLights.isSelected())
-				{
-					try 
-					{
-						request[0] = 1;
-						i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_RGBSTRIPE, 
-								I2CComm.LEDRGB_SET_MANUAL, request, parms);	
-					}
-					catch (IOException | InterruptedException e1) 
-					{
-						// TODO Auto-generated catch block
-			    		logger.error(e1);
-					}
-				}
-			}
-		});
+		rdbtnLightsManual.addActionListener(e -> modeTapped(lights, false));
 		add(rdbtnLightsManual);
 
 		ButtonGroup bgLights = new ButtonGroup();    
 		bgLights.add(rdbtnLightsAuto);
 		bgLights.add(rdbtnLightsManual);
 		
-		lblStarryManRed.setVisible(false);
-		lblStarryManGreen.setVisible(false);
-		lblStarryManBlue.setVisible(false);
-		starryManRedVal.setVisible(false);
-		starryManGreenVal.setVisible(false);
-		starryManBlueVal.setVisible(false);
-		lblLightsManRed.setVisible(false);
-		lblLightsManGreen.setVisible(false);
-		lblLightsManBlue.setVisible(false);
-		lightsManRedVal.setVisible(false);
-		lightsManGreenVal.setVisible(false);
-		lightsManBlueVal.setVisible(false);
-		starrySaveManual.setVisible(false);
-		lightsSaveManual.setVisible(false);
+		starry = new Unit(I2CComm.CTRLID_STARRYSKY, tglbtnStarrySky, rdbtnStarryAuto, rdbtnStarryManual,
+				new JTextField[] { starryManRedVal, starryManGreenVal, starryManBlueVal }, starrySaveManual,
+				lblStarryManRed, lblStarryManGreen, lblStarryManBlue);
+		lights = new Unit(I2CComm.CTRLID_RGBSTRIPE, tglbtnCabinLights, rdbtnLightsAuto, rdbtnLightsManual,
+				new JTextField[] { lightsManRedVal, lightsManGreenVal, lightsManBlueVal }, lightsSaveManual,
+				lblLightsManRed, lblLightsManGreen, lblLightsManBlue);
+		starry.showMode(true);
+		lights.showMode(true);
+
+		message = new JLabel("");
+		message.setForeground(new Color(176, 0, 32));
+		message.setFont(new Font("Arsenal", Font.PLAIN, 20));
+		message.setBounds(32, 610, 548, 30);
+		add(message);
 	}
 	
 	@Override
@@ -547,95 +357,202 @@ public class SteamBathManager
 		
 	}
 
-	@Override
-	public void itemStateChanged(ItemEvent e)
+	/** The controls of one light. */
+	private static class Unit
 	{
-		logger.trace("Entering itemStateCHanged");
-		boolean request = false;
-		if ((e.getSource().getClass().getName().compareTo("javax.swing.JToggleButton") == 0) && !tglFade.isSelected())		
+		final byte id;
+		final JToggleButton toggle, save;
+		final JRadioButton auto, manual;
+		final JTextField[] rgb;
+		final JLabel[] labels;
+		boolean autoShown = true;
+
+		Unit(byte id, JToggleButton toggle, JRadioButton auto, JRadioButton manual, JTextField[] rgb,
+				JToggleButton save, JLabel... labels)
 		{
-			if(e.getStateChange()==ItemEvent.SELECTED)
-			{
-				request = true;
-			} 
-			else if(e.getStateChange()==ItemEvent.DESELECTED)
-			{
-				request = false;
-			}		
-			JToggleButton source = (JToggleButton)e.getSource();
-			if (source.getName().compareTo("starryCommand") == 0)
-			{
-				handleStarrySwitches(request);
-			}
-			else if (source.getName().compareTo("lightsCommand") == 0)
-			{
-				handleCabinLightsSwitches(request);
-			}
+			this.id = id;
+			this.toggle = toggle;
+			this.auto = auto;
+			this.manual = manual;
+			this.rgb = rgb;
+			this.save = save;
+			this.labels = labels;
+		}
+
+		void showMode(boolean isAuto)
+		{
+			autoShown = isAuto;
+			(isAuto ? auto : manual).setSelected(true);
+			save.setVisible(!isAuto);
+			for (JTextField f : rgb)
+				f.setVisible(!isAuto);
+			for (JLabel l : labels)
+				l.setVisible(!isAuto);
+		}
+
+		void enable(boolean enabled)
+		{
+			toggle.setEnabled(enabled);
+			auto.setEnabled(enabled);
+			manual.setEnabled(enabled);
+			save.setEnabled(enabled);
 		}
 	}
-	private void handleStarrySwitches(boolean b)
+
+	/** Called once the window is visible. */
+	public void startWatchingMini()
 	{
-		Parameters parms = Parameters.getInstance("/conf/config.txt");
-		try 
+		link.askStatusEvery(parms.getStatusSecs(), this::showStatus);
+	}
+
+	private void lightTapped(Unit u)
+	{
+		boolean on = u.toggle.isSelected();
+		u.toggle.setSelected(!on); // changes only when the Mini confirms
+		List<MiniLink.Command> commands = new ArrayList<>();
+		if (on)
 		{
-			if (tglbtnStarrySky.isSelected())
-			{
-				request[0] = 1;
-				if (rdbtnStarryAuto.isSelected())
-				{
-					i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_STARRYSKY, 
-							I2CComm.LEDRGB_SET_TIMERS, request, parms);
-					i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_STARRYSKY, 
-							I2CComm.LEDRGB_SET_AUTO, request, parms);
-				}
-				else if (rdbtnStarryManual.isSelected())
-				{
-					i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_STARRYSKY, 
-							I2CComm.LEDRGB_SET_MANUAL, request, parms);	
-				}
-			}
-			request[0] = (byte) (b ? 1 : 0);
-			i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_STARRYSKY, 
-					I2CComm.LEDRGB_SWITCH_ON_OFF, request, parms);
-		} 
-		catch (IOException | InterruptedException e1) 
+			commands.addAll(modeCommands(u, u.autoShown));
+		}
+		commands.add(command(u, I2CComm.LEDRGB_SWITCH_ON_OFF, on ? 1 : 0));
+		send(commands, () -> u.toggle.setSelected(on));
+	}
+
+	private void modeTapped(Unit u, boolean auto)
+	{
+		if (auto && valuesChanged)
 		{
-			// TODO Auto-generated catch block
-    		logger.error(e1);
+			parms.save();
+			valuesChanged = false;
+		}
+		if (!u.toggle.isSelected())
+		{
+			u.showMode(auto); // nothing to tell the Mini until the light goes on
+			return;
+		}
+		u.showMode(u.autoShown); // changes only when the Mini confirms
+		send(modeCommands(u, auto), () -> u.showMode(auto));
+	}
+
+	private void saveManualTapped(Unit u)
+	{
+		u.save.setSelected(false);
+		for (int color = 0; color < 3; color++)
+		{
+			int value = NumericField.commit(u.rgb[color]); // same order as RED, GREEN, BLUE
+			if (u == starry)
+				parms.setStarryManual(color, value);
+			else
+				parms.setLightsManual(color, value);
+		}
+		parms.save();
+		if (u.toggle.isSelected())
+		{
+			send(List.of(command(u, I2CComm.LEDRGB_SET_BRIGHTNESS)), () -> { });
 		}
 	}
-	
-	private void handleCabinLightsSwitches(boolean b)
+
+	private void fadeTapped()
 	{
-		Parameters parms = Parameters.getInstance("/conf/config.txt");
-		try 
+		boolean on = tglFade.isSelected();
+		tglFade.setSelected(!on);
+		send(List.of(command(lights, I2CComm.LEDRGB_FADE_IN_OUT, on ? 1 : 0, on ? 2 : 0),
+				command(starry, I2CComm.LEDRGB_FADE_IN_OUT, on ? 1 : 0, on ? 1 : 0)),
+				() -> {
+					tglFade.setSelected(on);
+					link.askStatus(this::showStatus); // the end of the fading puts both lights in auto
+				});
+	}
+
+	private List<MiniLink.Command> modeCommands(Unit u, boolean auto)
+	{
+		return auto ? List.of(command(u, I2CComm.LEDRGB_SET_TIMERS), command(u, I2CComm.LEDRGB_SET_AUTO))
+				: List.of(command(u, I2CComm.LEDRGB_SET_MANUAL));
+	}
+
+	private MiniLink.Command command(Unit u, byte cmdId, int... request)
+	{
+		byte[] bytes = new byte[4];
+		for (int i = 0; i < request.length; i++)
 		{
-			request[0] = 1;
-			if (tglbtnCabinLights.isSelected())
+			bytes[i] = (byte) request[i];
+		}
+		return () -> i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, u.id, cmdId, bytes, parms);
+	}
+
+	/** The controls are locked until the Mini has answered. */
+	private void send(List<MiniLink.Command> commands, Runnable confirmed)
+	{
+		busy = true;
+		updateEnabled();
+		link.send(commands, ok -> {
+			busy = false;
+			if (ok)
 			{
-				if (rdbtnLightsAuto.isSelected())
-				{
-					i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_RGBSTRIPE, 
-							I2CComm.LEDRGB_SET_TIMERS, request, parms);
-					i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_RGBSTRIPE, 
-							I2CComm.LEDRGB_SET_AUTO, request, parms);
-				}
-				else if (rdbtnLightsManual.isSelected())
-				{
-					i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_RGBSTRIPE, 
-							I2CComm.LEDRGB_SET_MANUAL, request, parms);
-				}
+				confirmed.run();
+				message.setText("");
 			}
-			request[0] = (byte) (b ? 1 : 0);
-			i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_RGBSTRIPE, 
-							I2CComm.LEDRGB_SWITCH_ON_OFF, request, parms);
-		} 
-		catch (IOException | InterruptedException e1) 
+			else
+			{
+				message.setText("The lights did not respond, please try again");
+				link.askStatus(this::showStatusAfterFailure);
+			}
+			updateEnabled();
+		});
+	}
+
+	private void updateEnabled()
+	{
+		boolean fading = tglFade.isSelected();
+		tglFade.setEnabled(!busy);
+		// while fading the Mini decides by itself
+		starry.enable(!busy && !fading);
+		lights.enable(!busy && !fading);
+	}
+
+	private void showStatus(LightStatus stripe, LightStatus sky)
+	{
+		if (busy)
 		{
-			// TODO Auto-generated catch block
-    		logger.error(e1);
+			return; // older than what the user has just asked
+		}
+		if (stripe == null)
+		{
+			message.setText("The lights controller does not answer");
+			return;
+		}
+		message.setText("");
+		apply(stripe, sky);
+	}
+
+	/** Shows the real state but leaves the message about the failure on the screen. */
+	private void showStatusAfterFailure(LightStatus stripe, LightStatus sky)
+	{
+		if (!busy && stripe != null)
+		{
+			apply(stripe, sky);
 		}
 	}
+
+	private void apply(LightStatus stripe, LightStatus sky)
+	{
+		boolean fading = stripe.fading() || sky.fading();
+		tglFade.setSelected(fading);
+		show(lights, stripe, fading);
+		show(starry, sky, fading);
+		updateEnabled();
+	}
+
+	private static void show(Unit u, LightStatus s, boolean fading)
+	{
+		u.toggle.setSelected(s.on());
+		// The mode means something only for a light that is on, and alternates by itself while fading
+		if (s.on() && !fading && s.auto() != u.autoShown)
+		{
+			u.showMode(s.auto());
+		}
+	}
+
 	@Override
 	public void actionPerformed(ActionEvent e)
 	{

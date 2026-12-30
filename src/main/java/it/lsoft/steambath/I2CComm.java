@@ -222,6 +222,34 @@ public class I2CComm {
      */
     public boolean sendCommand(byte[] cmd) throws IOException, InterruptedException
     {
+    	return sendAndRead(cmd) != null;
+    }
+
+    /**
+     * Asks a unit what it is doing.
+     *
+     * @return null if the firmware is too old to tell
+     */
+    public LightStatus readStatus(byte unityId) throws IOException, InterruptedException
+    {
+    	byte[] answer = sendAndRead(new byte[] { I2C_LIGHTS_AND_STEAM, 3, unityId, LEDRGB_GET_ACTUAL });
+    	if (answer == null)
+    	{
+    		throw new IOException("no answer");
+    	}
+    	switch (answer[0])
+    	{
+    	case 8:
+    		return new LightStatus(answer[5] != 0, answer[6] != 0, answer[7] != 0);
+    	case 5: // only the RGB values
+    		return null;
+    	default:
+    		throw new IOException("unexpected status answer, " + answer[0] + " bytes long");
+    	}
+    }
+
+    private byte[] sendAndRead(byte[] cmd) throws IOException, InterruptedException
+    {
     	for (int send = 1; ; send++)
     	{
     		try
@@ -244,9 +272,9 @@ public class I2CComm {
      * Writes the command and waits for the Arduino's status.
      * Response: byte 0 = length, byte 1 = status (0x00 ok, 0xFE not ready yet, 0xFF rejected).
      *
-     * @return false if the Arduino never became ready
+     * @return the answer, null if the Arduino never became ready
      */
-    private boolean exchange(byte[] cmd) throws IOException, InterruptedException
+    private byte[] exchange(byte[] cmd) throws IOException, InterruptedException
     {
 		byte[] readBuffer = new byte[128];
 
@@ -260,7 +288,7 @@ public class I2CComm {
 			if (bytesRead < 2)
 			{
 				logger.error("Short answer from the Arduino: " + bytesRead + " bytes");
-				return false;
+				return null;
 			}
 
 			int status = readBuffer[1] & 0xFF;
@@ -272,7 +300,7 @@ public class I2CComm {
 
 			case 0x00:
 				logResponse(readBuffer);
-				return true;
+				return readBuffer;
 
 			case 0xFE:
 				logger.trace("No answer ready yet, keep pushing");
@@ -284,7 +312,7 @@ public class I2CComm {
 			}
 		}
 		logger.error("No answer received, command aborted");
-		return false;
+		return null;
     }
 
     private void logResponse(byte[] response)
