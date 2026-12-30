@@ -1,11 +1,14 @@
 package it.lsoft.steambath.Commons;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 
 import org.apache.log4j.Logger;
 import org.ini4j.Ini;
@@ -74,6 +77,86 @@ public class Parameters
 				.toAbsolutePath();
 	}
 
+	/**
+	 * Reads the settings. Whatever is missing or not a number is taken from the
+	 * defaults in the jar, so a damaged file can never stop the application.
+	 */
+	private static Ini load() throws IOException
+	{
+		Ini defaults;
+		try (InputStream in = Parameters.class.getResourceAsStream(confFilePath))
+		{
+			defaults = new Wini(in);
+		}
+		Path file = configFile();
+		if (Files.notExists(file))
+		{
+			store(defaults);
+			return defaults;
+		}
+
+		Ini settings;
+		try (InputStream in = Files.newInputStream(file))
+		{
+			settings = new Wini(in);
+		}
+		catch (IOException e)
+		{
+			logger.error("Cannot read " + file, e);
+			settings = new Wini();
+		}
+		int replaced = 0;
+		for (String section : defaults.keySet())
+		{
+			for (String key : defaults.get(section).keySet())
+			{
+				String value = settings.get(section, key);
+				if (value == null || !value.trim().matches("\\d{1,9}(\\.\\d{1,9})?"))
+				{
+					settings.put(section, key, defaults.get(section, key));
+					replaced++;
+				}
+			}
+		}
+		if (replaced > 0)
+		{
+			Path damaged = file.resolveSibling(file.getFileName() + ".damaged");
+			Files.copy(file, damaged, StandardCopyOption.REPLACE_EXISTING);
+			logger.warn(replaced + " settings missing or invalid in " + file + ", defaults used. Old file kept as " + damaged);
+			store(settings);
+		}
+		return settings;
+	}
+
+	/**
+	 * Writes aside, forces the data to the SD card and only then renames: after a
+	 * power cut there is either the old file or the new one. Without the force the
+	 * new file can be left full of zeros.
+	 */
+	private static void store(Ini settings) throws IOException
+	{
+		Path file = configFile();
+		Files.createDirectories(file.getParent());
+		Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+		ByteArrayOutputStream content = new ByteArrayOutputStream();
+		settings.store(content);
+		try (FileChannel out = FileChannel.open(tmp, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+				StandardOpenOption.TRUNCATE_EXISTING))
+		{
+			ByteBuffer data = ByteBuffer.wrap(content.toByteArray());
+			while (data.hasRemaining())
+			{
+				out.write(data);
+			}
+			out.force(true);
+		}
+		Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+		try (FileChannel dir = FileChannel.open(file.getParent(), StandardOpenOption.READ))
+		{
+			dir.force(true); // makes the rename itself permanent
+		}
+	}
+
 	public Parameters rescan() throws IOException
 	{
 		instance = new Parameters(confFilePath);
@@ -88,20 +171,7 @@ public class Parameters
 	    // Leggere i Parametri con cui gira questa istanza dell'applicazione
 		try 
 		{
-			Path file = configFile();
-			if (Files.notExists(file))
-			{
-				// First run: start from the defaults shipped in the jar
-				Files.createDirectories(file.getParent());
-				try (InputStream defaults = getClass().getResourceAsStream(confFilePath))
-				{
-					Files.copy(defaults, file);
-				}
-			}
-			try (InputStream in = Files.newInputStream(file))
-			{
-				ini = new Wini(in);
-			}
+			ini = load();
 		}
 		catch (IOException e) 
 		{
@@ -574,14 +644,7 @@ public class Parameters
 
 		try 
 		{
-			// Write aside and rename, so a power cut cannot leave a truncated file
-			Path file = configFile();
-			Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-			try (OutputStream out = Files.newOutputStream(tmp))
-			{
-				ini.store(out);
-			}
-			Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			store(ini);
 		}
 		catch (IOException e)
 		{

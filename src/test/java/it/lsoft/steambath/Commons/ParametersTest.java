@@ -1,0 +1,67 @@
+package it.lsoft.steambath.Commons;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class ParametersTest
+{
+	@TempDir
+	Path dir;
+	private Path file;
+
+	@BeforeEach
+	void useTemporaryFile()
+	{
+		file = dir.resolve("config.txt");
+		System.setProperty("steambath.config", file.toString());
+	}
+
+	private static Parameters read() throws IOException
+	{
+		return Parameters.getInstance("/conf/config.txt").rescan();
+	}
+
+	/** What a power cut left on the Pi on 2026-12-30: right size, all zeros. */
+	@Test
+	void recoversFromAFileFullOfZeros() throws IOException
+	{
+		Files.write(file, new byte[1204]);
+		assertEquals(224, read().getStarry()[Parameters.RED][Parameters.MAX]);
+		assertTrue(Files.readString(file).contains("[starry]"), "the file must be repaired");
+		assertEquals(1204, Files.size(dir.resolve("config.txt.damaged")));
+	}
+
+	@Test
+	void recoversFromAnEmptyFile() throws IOException
+	{
+		Files.write(file, new byte[0]);
+		assertEquals(300, read().getDimAfterSecs());
+	}
+
+	@Test
+	void keepsTheGoodValuesOfADamagedFile() throws IOException
+	{
+		Files.writeString(file, "[starry]\nredMax = 99\nredMin = x7\n\n[screen]\ndiagonalInches = 10.1\n");
+		Parameters p = read();
+		assertEquals(99, p.getStarry()[Parameters.RED][Parameters.MAX]);
+		assertEquals(32, p.getStarry()[Parameters.RED][Parameters.MIN]);
+		assertEquals(10.1, p.getScreenDiagonalInches());
+	}
+
+	@Test
+	void aGoodFileIsLeftAlone() throws IOException
+	{
+		read();
+		byte[] before = Files.readAllBytes(file);
+		read();
+		assertArrayEquals(before, Files.readAllBytes(file));
+		assertFalse(Files.exists(dir.resolve("config.txt.damaged")));
+	}
+}

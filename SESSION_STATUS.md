@@ -20,25 +20,31 @@ In both repositories `master` is older than `develop`: do not start from it.
 | Java 25, Pi4J 4.0.2 | done, deployed to the Pi |
 | Command bytes identical to the previous version, except the timer fix | covered by tests |
 | Mini losing sync | fixed in the firmware, tested in a simulation on the PC, **Mini not flashed yet** |
-| UI, keypad with Del, number validation, dimming | tested on a virtual display, not on the touchscreen |
+| Main screen, lights on/off | work on the real hardware (2026-12-30, old Mini firmware) |
+| Keypad with Del, number validation, dimming | tested on a virtual display, not on the touchscreen |
 | Static address | active (Wi-Fi only) |
-| Start at boot | service enabled, **never tested** |
-| Exchange with the real Mini | **never tested**, no Mini was attached |
+| Start at boot | works |
+| Exchange with the real Mini | works; address 08 answers |
+| Settings after a power cut | fixed after a real failure; not retested with a real power cut |
+| Screen rotation | script ready, **to be run**: the screen is mounted vertically |
+| Power supply | **too weak**: the Pi reports low voltage and slows down |
 | Steam generator | **not started**, see below |
 
 ## Resume here
 
-### 1. Test with the hardware
-1. Connect the touchscreen and the Mini with the Pi powered off, then power on. The application
-   should start by itself (`systemctl status steambath`, `journalctl -u steambath`).
-2. Check that the picture is the right way up and touches land in the right place.
-   Rotation: `ROTATE=` in `/etc/default/steambath`.
-3. `/usr/sbin/i2cdetect -y 1` should show address 08, and the lights should respond.
+### 1. Finish the hardware setup
+1. **Power.** `vcgencmd get_throttled` must answer `0x0` (it was `0x50005`). Use a 5V supply of at least
+   2.5A with a short cable, and preferably power the display separately.
+2. **Rotation.** The display is 1024x600 and the application needs it vertical. Until then Save and Cancel
+   on the settings screen are off the bottom. On the Pi, as root:
+   `/home/osvaldo/steambath-setup/rotate-screen.sh left` (or `right` if upside down). It turns the picture
+   and the touch together. The picture was tested, the touch was not.
+3. **Touchscreen.** Try the keypad, saving the settings, and the dimming after 5 minutes.
+4. Shut down with `sudo poweroff` before unplugging.
 
-We do not know which firmware version is on the Mini now. Flash it (next step) before looking
-for other causes.
+### 2. Flash the Mini (planned for 2026-12-31)
+Until then it can still lose sync: restart the Mini if it stops answering.
 
-### 2. Flash the Mini
 A Pro Mini needs a USB-serial adapter (FTDI type) on its programming pins. Then:
 
     cd ../lights
@@ -129,7 +135,7 @@ Run without the Mini; commands go to `log/SteamBathManager.log` under the curren
 
 Run on the Pi with the window on the PC:
 
-    ssh -Y osvaldo@nebbiolo.local 'cd /opt/steambath && java -Dsteambath.simulate=true -jar steamBathJava.jar'
+    ssh -Y osvaldo@192.168.200.105 'cd /opt/steambath && java -Dsteambath.simulate=true -jar steamBathJava.jar'
 
 The window has no border: tap "Edwin Jarvis, here to serve you" to quit.
 
@@ -143,7 +149,8 @@ Raspberry Pi 3 Model B+, Raspberry Pi OS Lite 64-bit (Debian 13). `sudo` asks fo
 - `steambath.service` starts X on tty7 and runs `/opt/steambath/session.sh`, which restarts the
   application after a crash or a deploy. Quitting from the screen is meant to end the session.
 - Application and logs: `/opt/steambath`. Settings: `~/.steambath/config.txt`, created at first start
-  from the defaults in the jar and not touched by deploys.
+  from the defaults in the jar and not touched by deploys. Missing or invalid values are replaced by the
+  defaults and the old file is kept as `config.txt.damaged`.
 - `deploy.sh` does not update `/etc/systemd/system/steambath.service`: run `setup-pi.sh` again for that.
 
 ## Behaviour to know about

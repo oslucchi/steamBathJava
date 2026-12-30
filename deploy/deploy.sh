@@ -2,7 +2,7 @@
 # Builds, tests and installs the application on the Pi.
 # Usage: deploy/deploy.sh [user@host]     (JAVA_HOME must point to a JDK 25+)
 set -euo pipefail
-target=${1:-osvaldo@nebbiolo.local}
+target=${1:-osvaldo@192.168.200.105}
 cd "$(dirname "$0")/.."
 name=steamBathJava-0.0.1-SNAPSHOT
 
