@@ -8,17 +8,18 @@ lights (RGB LED strip) and the starry sky (high-visibility LED).
 | Part | Where |
 |---|---|
 | Pi application (Java) | this repository, branch `upgrade-java25-pi4j4`, based on `develop`, not merged |
-| Mini firmware (C++) | `../lights`, `github.com/oslucchi/lights` |
+| Mini firmware (C++) | `../lights`, `github.com/oslucchi/lights`, branch `fix-command-buffer`, based on `develop` |
 | Pi | `nebbiolo`, 192.168.200.105, user `osvaldo` |
 
-`master` is much older than `develop` and has a different, unused I2C design: do not start from it.
+In both repositories `master` is older than `develop`: do not start from it.
 
 ## Where we are
 
 | Item | State |
 |---|---|
 | Java 25, Pi4J 4.0.2 | done, deployed to the Pi |
-| Command bytes identical to the previous version | covered by tests |
+| Command bytes identical to the previous version, except the timer fix | covered by tests |
+| Mini losing sync | fixed in the firmware, tested in a simulation on the PC, **Mini not flashed yet** |
 | UI, keypad with Del, number validation, dimming | tested on a virtual display, not on the touchscreen |
 | Static address | active (Wi-Fi only) |
 | Start at boot | service enabled, **never tested** |
@@ -34,25 +35,32 @@ lights (RGB LED strip) and the starry sky (high-visibility LED).
    Rotation: `ROTATE=` in `/etc/default/steambath`.
 3. `/usr/sbin/i2cdetect -y 1` should show address 08, and the lights should respond.
 
-If the Mini does not answer:
-- The firmware joins the I2C bus only when `_DEBUG_` is 0. The flag is not defined in the `lights`
-  sources, so it must come from the build settings.
-- We do not know whether the firmware on the Mini is the version in `lights`.
-- The firmware prints to the serial port inside its I2C callbacks, which may slow its answers.
+We do not know which firmware version is on the Mini now. Flash it (next step) before looking
+for other causes.
 
-### 2. Decide on the bugs found by comparing the two sides
-Found by reading the code, not yet reproduced on hardware. None is fixed.
-- **Timers are sent wrong (Java, `Parameters.setTimers()`).** The high bits are masked but not
-  shifted, so the Mini reads 10 seconds as 20 and 5 minutes as 9. The default settings are not
-  affected (hours, minutes and seconds are 0). Fixing it changes the bytes of commands 3 and 8, so
-  the reference frames in `src/test/resources` must be updated too. The fade command is encoded correctly.
-- **The Mini can lose track of commands (firmware, `ArduinoControl::handleI2CCommand`).** The first
-  byte of a command is read without the buffer wrap-around. When a command ends exactly at the end of
-  the 128-byte buffer, the next ones are misread. Estimated at about once every 30 on/off cycles in Auto mode.
-- **"Mils" is a misleading label.** It is tenths of a second (10 = 1 second), and it is ignored when
-  minutes or hours are set.
-- **"Lower val" on the settings screen has no effect.** It always shows 4/2/8 and is not saved, and the
-  firmware ignores those bytes.
+### 2. Flash the Mini
+A Pro Mini needs a USB-serial adapter (FTDI type) on its programming pins. Then:
+
+    cd ../lights
+    ./flash.sh /dev/ttyUSB0      # without a port it only builds
+
+The default board is a Pro Mini 5V/16 MHz with an ATmega328. Osvaldo believes this is the one, **to be
+checked on the board**; see the top of the script for the others. After flashing, the on-board LED should
+change state every second: every 2 seconds means the board is the 8 MHz one.
+To check the timers, set one to 10 seconds and time it.
+
+#### What was fixed
+- **Loss of sync (firmware).** The first byte of a command was read without the buffer wrap-around.
+  When a command ended exactly at the end of the buffer, the Mini read all the following ones out of
+  step, rejected them and in the end overwrote its own memory. Simulated with on/off cycles in Auto
+  mode, the old `develop` failed at command 74 and never recovered. The fixed one handled 8000
+  commands, and recovered after random garbage. Messages with a wrong length are now rejected.
+- **Timers (Java, `Parameters.setTimers()`).** The value was not halved before being split over two
+  bytes, so 10 seconds were read as 20 and 5 minutes as 9. The protocol did not change.
+
+#### Still open
+- **"Lower val" on the settings screen** always shows 4/2/8 and is not saved. The firmware does use
+  these values when fading out; they can only be changed in `config.txt` (`[fade]`, `min...Val`).
 
 ### 3. Steam generator: the next part of the project
 Osvaldo will explain the requirements. What exists today:
@@ -66,7 +74,7 @@ Once the hardware works, merge `upgrade-java25-pi4j4` into `develop`.
 ## I2C protocol
 
 The protocol stays as it is for now, so that the Mini and the Pi keep talking. A rewrite would
-change both sides together. The Java side was checked against the firmware sources.
+change both sides together. The Java side was checked against the firmware sources (`develop`).
 
 - Bus 1, device address 8. Unit 1 = RGB strip, unit 2 = starry sky.
 - The first byte sent is the length, which counts itself: `length, unit, command, parameters...`
@@ -82,12 +90,13 @@ change both sides together. The Java side was checked against the firmware sourc
 | 6 speed | R G B |
 | 7 reset timers | none |
 | 8 set timers | 3 timers |
-| 9 fade | on/off, direction, time in, time out (Java adds 3 bytes the firmware ignores) |
+| 9 fade | on/off, direction (1 in, 2 out), time in auto, time in manual, lower RGB |
 
 - Answer: byte 0 = length, byte 1 = status: `00` ok, `FE` not ready, `FF` rejected.
   Java reads up to 10 times, 50 ms apart.
 - A timer is 2 bytes: 2 bits of unit (0 seconds, 1 minutes, 2 hours, 3 days), 7 bits of value,
-  7 bits of the next smaller unit (tenths of a second when the unit is seconds).
+  7 bits of the next smaller unit. When the unit is seconds these are hundredths
+  ("Mils" on the screen: 10 = 100 ms).
 
 ### Pi4J 4.0.2 pitfalls
 Use `I2CImplementation.DIRECT`.

@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -49,6 +50,47 @@ class I2CCommTest
 			b[off] = 2;
 			b[off + 1] = (byte) status;
 			return len;
+		}
+	}
+
+	/** Timers were packed wrongly by the old application: blank them where they were affected. */
+	private static String withoutTimers(String line)
+	{
+		String[] f = line.split(" "); // set, unit, command, on, address, bytes
+		boolean affected = !f[0].equals("0") && (f[2].equals("3") || f[2].equals("8"));
+		return affected ? line.substring(0, line.length() - 12) + "------------" : line;
+	}
+
+	/** Decodes a timer as Timer::setDuration does in the Arduino firmware. */
+	private static int[] decodeTimer(int[] timer)
+	{
+		int b0 = timer[Parameters.TMR_BYTE_0];
+		int b1 = timer[Parameters.TMR_BYTE_1];
+		return new int[] { b0 >> 6, ((b0 & 0b00111111) << 1) + ((b1 & 0b10000000) >> 7), b1 & 0b01111111 };
+	}
+
+	@Test
+	void theArduinoReadsTheTimersThatWereSet() throws Exception
+	{
+		Parameters p = params();
+		int[] fields = { Parameters.SECS, Parameters.MINS, Parameters.HOURS, Parameters.DAYS };
+		int[] smaller = { Parameters.TENTH_OF_MILS, Parameters.SECS, Parameters.MINS, Parameters.HOURS };
+		for (int[][] timers : new int[][][] { p.getStarryTimers(), p.getLightsTimers() })
+		{
+			for (int[] timer : timers)
+			{
+				for (int unit = 0; unit < 4; unit++)
+				{
+					for (int value = 1; value <= 127; value++)
+					{
+						java.util.Arrays.fill(timer, 0);
+						timer[fields[unit]] = value;
+						timer[smaller[unit]] = 127 - value;
+						p.setTimers();
+						assertArrayEquals(new int[] { unit, value, 127 - value }, decodeTimer(timer));
+					}
+				}
+			}
 		}
 	}
 
@@ -102,7 +144,8 @@ class I2CCommTest
 			}
 		}
 		assertEquals(128, expected.length);
-		assertEquals(List.of(expected), actual);
+		assertEquals(Stream.of(expected).map(I2CCommTest::withoutTimers).toList(),
+				actual.stream().map(I2CCommTest::withoutTimers).toList());
 	}
 
 	private boolean switchOn(I2CTransport t) throws Exception

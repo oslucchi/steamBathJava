@@ -216,32 +216,37 @@ public class Parameters
 		return screenDiagonalInches;
 	}
 
+	/**
+	 * Packs each timer in the 2 bytes of the I2C protocol: 2 bits for the unit
+	 * (0 seconds, 1 minutes, 2 hours, 3 days), 7 bits for the value (6 in the
+	 * first byte, the lowest one on top of the second), 7 bits for the next smaller unit.
+	 */
 	public void setTimers()
 	{
 		if (starryTimers[RED][DAYS] != 0)
 		{
 			starryTimers[RED][TMR_BYTE_0] = (int) (3<<6);
-			starryTimers[RED][TMR_BYTE_0] |= (starryTimers[RED][DAYS] & 0b00111110);
+			starryTimers[RED][TMR_BYTE_0] |= ((starryTimers[RED][DAYS] >> 1) & 0b00111111);
 			starryTimers[RED][TMR_BYTE_1] = (int) ((starryTimers[RED][DAYS] & 0b00000001) << 7);
 			starryTimers[RED][TMR_BYTE_1] |= (starryTimers[RED][HOURS] & 0b01111111);
 		}
 		else if (starryTimers[RED][HOURS] != 0)
 		{
 			starryTimers[RED][TMR_BYTE_0] = (int) (2<<6);
-			starryTimers[RED][TMR_BYTE_0] |= (starryTimers[RED][HOURS] & 0b00111110);
+			starryTimers[RED][TMR_BYTE_0] |= ((starryTimers[RED][HOURS] >> 1) & 0b00111111);
 			starryTimers[RED][TMR_BYTE_1] = (int) ((starryTimers[RED][HOURS] & 0b00000001) << 7);
 			starryTimers[RED][TMR_BYTE_1] |= (starryTimers[RED][MINS] & 0b01111111);
 		}
 		else if (starryTimers[RED][MINS] != 0)
 		{
 			starryTimers[RED][TMR_BYTE_0] = (int) (1<<6);
-			starryTimers[RED][TMR_BYTE_0] |= (starryTimers[RED][MINS] & 0b00111110);
+			starryTimers[RED][TMR_BYTE_0] |= ((starryTimers[RED][MINS] >> 1) & 0b00111111);
 			starryTimers[RED][TMR_BYTE_1] = (int) ((starryTimers[RED][MINS] & 0b00000001) << 7);
 			starryTimers[RED][TMR_BYTE_1] |= (starryTimers[RED][SECS] & 0b01111111);
 		}
 		else
 		{
-			starryTimers[RED][TMR_BYTE_0] = (int) (starryTimers[RED][SECS] & 0b00111110);
+			starryTimers[RED][TMR_BYTE_0] = (int) ((starryTimers[RED][SECS] >> 1) & 0b00111111);
 			starryTimers[RED][TMR_BYTE_1] = (int) ((starryTimers[RED][SECS] & 0b00000001) << 7);
 			starryTimers[RED][TMR_BYTE_1] |= (int) (starryTimers[RED][TENTH_OF_MILS] & 0b01111111);
 		}
@@ -249,27 +254,27 @@ public class Parameters
 		if (starryTimers[GREEN][DAYS] != 0)
 		{
 			starryTimers[GREEN][TMR_BYTE_0] = (int) (3<<6);
-			starryTimers[GREEN][TMR_BYTE_0] |= (starryTimers[GREEN][DAYS] & 0b00111110);
+			starryTimers[GREEN][TMR_BYTE_0] |= ((starryTimers[GREEN][DAYS] >> 1) & 0b00111111);
 			starryTimers[GREEN][TMR_BYTE_1] = (int) ((starryTimers[GREEN][DAYS] & 0b00000001) << 7);
 			starryTimers[GREEN][TMR_BYTE_1] |= (starryTimers[GREEN][HOURS] & 0b01111111);
 		}
 		else if (starryTimers[GREEN][HOURS] != 0)
 		{
 			starryTimers[GREEN][TMR_BYTE_0] = (int) (2<<6);
-			starryTimers[GREEN][TMR_BYTE_0] |= (starryTimers[GREEN][HOURS] & 0b00111110);
+			starryTimers[GREEN][TMR_BYTE_0] |= ((starryTimers[GREEN][HOURS] >> 1) & 0b00111111);
 			starryTimers[GREEN][TMR_BYTE_1] = (int) ((starryTimers[GREEN][HOURS] & 0b00000001) << 7);
 			starryTimers[GREEN][TMR_BYTE_1] |= (starryTimers[GREEN][MINS] & 0b01111111);
 		}
 		else if (starryTimers[GREEN][MINS] != 0)
 		{
 			starryTimers[GREEN][TMR_BYTE_0] = (int) (1<<6);
-			starryTimers[GREEN][TMR_BYTE_0] |= (starryTimers[GREEN][MINS] & 0b00111110);
+			starryTimers[GREEN][TMR_BYTE_0] |= ((starryTimers[GREEN][MINS] >> 1) & 0b00111111);
 			starryTimers[GREEN][TMR_BYTE_1] = (int) ((starryTimers[GREEN][MINS] & 0b00000001) << 7);
 			starryTimers[GREEN][TMR_BYTE_1] |= (starryTimers[GREEN][SECS] & 0b01111111);
 		}
 		else
 		{
-			starryTimers[GREEN][TMR_BYTE_0] = (int) (starryTimers[GREEN][SECS] & 0b00111110);
+			starryTimers[GREEN][TMR_BYTE_0] = (int) ((starryTimers[GREEN][SECS] >> 1) & 0b00111111);
 			starryTimers[GREEN][TMR_BYTE_1] = (int) ((starryTimers[GREEN][SECS] & 0b00000001) << 7);
 			starryTimers[GREEN][TMR_BYTE_1] |= (int) (starryTimers[GREEN][TENTH_OF_MILS] & 0b01111111);
 		}
@@ -277,27 +282,27 @@ public class Parameters
 		if (starryTimers[BLUE][DAYS] != 0)
 		{
 			starryTimers[BLUE][TMR_BYTE_0] = (int) (3<<6);
-			starryTimers[BLUE][TMR_BYTE_0] |= (starryTimers[BLUE][DAYS] & 0b00111110);
+			starryTimers[BLUE][TMR_BYTE_0] |= ((starryTimers[BLUE][DAYS] >> 1) & 0b00111111);
 			starryTimers[BLUE][TMR_BYTE_1] = (int) ((starryTimers[BLUE][DAYS] & 0b00000001) << 7);
 			starryTimers[BLUE][TMR_BYTE_1] |= (starryTimers[BLUE][HOURS] & 0b01111111);
 		}
 		else if (starryTimers[BLUE][HOURS] != 0)
 		{
 			starryTimers[BLUE][TMR_BYTE_0] = (int) (2<<6);
-			starryTimers[BLUE][TMR_BYTE_0] |= (starryTimers[BLUE][HOURS] & 0b00111110);
+			starryTimers[BLUE][TMR_BYTE_0] |= ((starryTimers[BLUE][HOURS] >> 1) & 0b00111111);
 			starryTimers[BLUE][TMR_BYTE_1] = (int) ((starryTimers[BLUE][HOURS] & 0b00000001) << 7);
 			starryTimers[BLUE][TMR_BYTE_1] |= (starryTimers[BLUE][MINS] & 0b01111111);
 		}
 		else if (starryTimers[BLUE][MINS] != 0)
 		{
 			starryTimers[BLUE][TMR_BYTE_0] = (int) (1<<6);
-			starryTimers[BLUE][TMR_BYTE_0] |= (starryTimers[BLUE][MINS] & 0b00111110);
+			starryTimers[BLUE][TMR_BYTE_0] |= ((starryTimers[BLUE][MINS] >> 1) & 0b00111111);
 			starryTimers[BLUE][TMR_BYTE_1] = (int) ((starryTimers[BLUE][MINS] & 0b00000001) << 7);
 			starryTimers[BLUE][TMR_BYTE_1] |= (starryTimers[BLUE][SECS] & 0b01111111);
 		}
 		else
 		{
-			starryTimers[BLUE][TMR_BYTE_0] = (int) (starryTimers[BLUE][SECS] & 0b00111110);
+			starryTimers[BLUE][TMR_BYTE_0] = (int) ((starryTimers[BLUE][SECS] >> 1) & 0b00111111);
 			starryTimers[BLUE][TMR_BYTE_1] = (int) ((starryTimers[BLUE][SECS] & 0b00000001) << 7);
 			starryTimers[BLUE][TMR_BYTE_1] |= (int) (starryTimers[BLUE][TENTH_OF_MILS] & 0b01111111);
 		}
@@ -305,27 +310,27 @@ public class Parameters
 		if (lightsTimers[RED][DAYS] != 0)
 		{
 			lightsTimers[RED][TMR_BYTE_0] = (int) (3<<6);
-			lightsTimers[RED][TMR_BYTE_0] |= (lightsTimers[RED][DAYS] & 0b00111110);
+			lightsTimers[RED][TMR_BYTE_0] |= ((lightsTimers[RED][DAYS] >> 1) & 0b00111111);
 			lightsTimers[RED][TMR_BYTE_1] = (int) ((lightsTimers[RED][DAYS] & 0b00000001) << 7);
 			lightsTimers[RED][TMR_BYTE_1] |= (lightsTimers[RED][HOURS] & 0b01111111);
 		}
 		else if (lightsTimers[RED][HOURS] != 0)
 		{
 			lightsTimers[RED][TMR_BYTE_0] = (int) (2<<6);
-			lightsTimers[RED][TMR_BYTE_0] |= (lightsTimers[RED][HOURS] & 0b00111110);
+			lightsTimers[RED][TMR_BYTE_0] |= ((lightsTimers[RED][HOURS] >> 1) & 0b00111111);
 			lightsTimers[RED][TMR_BYTE_1] = (int) ((lightsTimers[RED][HOURS] & 0b00000001) << 7);
 			lightsTimers[RED][TMR_BYTE_1] |= (lightsTimers[RED][MINS] & 0b01111111);
 		}
 		else if (lightsTimers[RED][MINS] != 0)
 		{
 			lightsTimers[RED][TMR_BYTE_0] = (int) (1<<6);
-			lightsTimers[RED][TMR_BYTE_0] |= (lightsTimers[RED][MINS] & 0b00111110);
+			lightsTimers[RED][TMR_BYTE_0] |= ((lightsTimers[RED][MINS] >> 1) & 0b00111111);
 			lightsTimers[RED][TMR_BYTE_1] = (int) ((lightsTimers[RED][MINS] & 0b00000001) << 7);
 			lightsTimers[RED][TMR_BYTE_1] |= (lightsTimers[RED][SECS] & 0b01111111);
 		}
 		else
 		{
-			lightsTimers[RED][TMR_BYTE_0] = (int) (lightsTimers[RED][SECS] & 0b00111110);
+			lightsTimers[RED][TMR_BYTE_0] = (int) ((lightsTimers[RED][SECS] >> 1) & 0b00111111);
 			lightsTimers[RED][TMR_BYTE_1] = (int) ((lightsTimers[RED][SECS] & 0b00000001) << 7);
 			lightsTimers[RED][TMR_BYTE_1] |= (int) (lightsTimers[RED][TENTH_OF_MILS] & 0b01111111);
 		}
@@ -333,27 +338,27 @@ public class Parameters
 		if (lightsTimers[GREEN][DAYS] != 0)
 		{
 			lightsTimers[GREEN][TMR_BYTE_0] = (int) (3<<6);
-			lightsTimers[GREEN][TMR_BYTE_0] |= (lightsTimers[GREEN][DAYS] & 0b00111110);
+			lightsTimers[GREEN][TMR_BYTE_0] |= ((lightsTimers[GREEN][DAYS] >> 1) & 0b00111111);
 			lightsTimers[GREEN][TMR_BYTE_1] = (int) ((lightsTimers[GREEN][DAYS] & 0b00000001) << 7);
 			lightsTimers[GREEN][TMR_BYTE_1] |= (lightsTimers[GREEN][HOURS] & 0b01111111);
 		}
 		else if (lightsTimers[GREEN][HOURS] != 0)
 		{
 			lightsTimers[GREEN][TMR_BYTE_0] = (int) (2<<6);
-			lightsTimers[GREEN][TMR_BYTE_0] |= (lightsTimers[GREEN][HOURS] & 0b00111110);
+			lightsTimers[GREEN][TMR_BYTE_0] |= ((lightsTimers[GREEN][HOURS] >> 1) & 0b00111111);
 			lightsTimers[GREEN][TMR_BYTE_1] = (int) ((lightsTimers[GREEN][HOURS] & 0b00000001) << 7);
 			lightsTimers[GREEN][TMR_BYTE_1] |= (lightsTimers[GREEN][MINS] & 0b01111111);
 		}
 		else if (lightsTimers[GREEN][MINS] != 0)
 		{
 			lightsTimers[GREEN][TMR_BYTE_0] = (int) (1<<6);
-			lightsTimers[GREEN][TMR_BYTE_0] |= (lightsTimers[GREEN][MINS] & 0b00111110);
+			lightsTimers[GREEN][TMR_BYTE_0] |= ((lightsTimers[GREEN][MINS] >> 1) & 0b00111111);
 			lightsTimers[GREEN][TMR_BYTE_1] = (int) ((lightsTimers[GREEN][MINS] & 0b00000001) << 7);
 			lightsTimers[GREEN][TMR_BYTE_1] |= (lightsTimers[GREEN][SECS] & 0b01111111);
 		}
 		else
 		{
-			lightsTimers[GREEN][TMR_BYTE_0] = (int) (lightsTimers[GREEN][SECS] & 0b00111110);
+			lightsTimers[GREEN][TMR_BYTE_0] = (int) ((lightsTimers[GREEN][SECS] >> 1) & 0b00111111);
 			lightsTimers[GREEN][TMR_BYTE_1] = (int) ((lightsTimers[GREEN][SECS] & 0b00000001) << 7);
 			lightsTimers[GREEN][TMR_BYTE_1] |= (int) (lightsTimers[GREEN][TENTH_OF_MILS] & 0b01111111);
 		}
@@ -361,27 +366,27 @@ public class Parameters
 		if (lightsTimers[BLUE][DAYS] != 0)
 		{
 			lightsTimers[BLUE][TMR_BYTE_0] = (int) (3<<6);
-			lightsTimers[BLUE][TMR_BYTE_0] |= (lightsTimers[BLUE][DAYS] & 0b00111110);
+			lightsTimers[BLUE][TMR_BYTE_0] |= ((lightsTimers[BLUE][DAYS] >> 1) & 0b00111111);
 			lightsTimers[BLUE][TMR_BYTE_1] = (int) ((lightsTimers[BLUE][DAYS] & 0b00000001) << 7);
 			lightsTimers[BLUE][TMR_BYTE_1] |= (lightsTimers[BLUE][HOURS] & 0b01111111);
 		}
 		else if (lightsTimers[BLUE][HOURS] != 0)
 		{
 			lightsTimers[BLUE][TMR_BYTE_0] = (int) (2<<6);
-			lightsTimers[BLUE][TMR_BYTE_0] |= (lightsTimers[BLUE][HOURS] & 0b00111110);
+			lightsTimers[BLUE][TMR_BYTE_0] |= ((lightsTimers[BLUE][HOURS] >> 1) & 0b00111111);
 			lightsTimers[BLUE][TMR_BYTE_1] = (int) ((lightsTimers[BLUE][HOURS] & 0b00000001) << 7);
 			lightsTimers[BLUE][TMR_BYTE_1] |= (lightsTimers[BLUE][MINS] & 0b01111111);
 		}
 		else if (lightsTimers[BLUE][MINS] != 0)
 		{
 			lightsTimers[BLUE][TMR_BYTE_0] = (int) (1<<6);
-			lightsTimers[BLUE][TMR_BYTE_0] |= (lightsTimers[BLUE][MINS] & 0b00111110);
+			lightsTimers[BLUE][TMR_BYTE_0] |= ((lightsTimers[BLUE][MINS] >> 1) & 0b00111111);
 			lightsTimers[BLUE][TMR_BYTE_1] = (int) ((lightsTimers[BLUE][MINS] & 0b00000001) << 7);
 			lightsTimers[BLUE][TMR_BYTE_1] |= (lightsTimers[BLUE][SECS] & 0b01111111);
 		}
 		else
 		{
-			lightsTimers[BLUE][TMR_BYTE_0] = (int) (lightsTimers[BLUE][SECS] & 0b00111110);
+			lightsTimers[BLUE][TMR_BYTE_0] = (int) ((lightsTimers[BLUE][SECS] >> 1) & 0b00111111);
 			lightsTimers[BLUE][TMR_BYTE_1] = (int) ((lightsTimers[BLUE][SECS] & 0b00000001) << 7);
 			lightsTimers[BLUE][TMR_BYTE_1] |= (int) (lightsTimers[BLUE][TENTH_OF_MILS] & 0b01111111);
 		}
