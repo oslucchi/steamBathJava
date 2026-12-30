@@ -20,7 +20,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 
-import com.pi4j.io.i2c.I2CFactory.UnsupportedBusNumberException;
 
 // import chrriis.dj.nativeswing.swtimpl.components.JWebBrowser;
 import it.lsoft.steambath.Commons.Parameters;
@@ -69,7 +68,7 @@ public class SteamBathManager
 	 * @throws IOException 
 	 * @throws UnsupportedBusNumberException 
 	 */
-	public SteamBathManager(I2CComm i2c) throws UnsupportedBusNumberException, IOException, InterruptedException 
+	public SteamBathManager(I2CComm i2c) throws IOException, InterruptedException 
 	{
 		this.i2c = i2c;
 		initialize();
@@ -150,7 +149,7 @@ public class SteamBathManager
 										I2CComm.LEDRGB_FADE_IN_OUT, request, parms);
 					}
 				} 
-				catch (UnsupportedBusNumberException | IOException | InterruptedException e1) 
+				catch (IOException | InterruptedException e1) 
 				{
 					// TODO implement logger
 		    		logger.error(e1);
@@ -233,7 +232,7 @@ public class SteamBathManager
 							i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_STARRYSKY, 
 											  I2CComm.LEDRGB_SET_BRIGHTNESS, request, parms);
 						}
-						catch(UnsupportedBusNumberException | IOException | InterruptedException e1)
+						catch(IOException | InterruptedException e1)
 						{
 				    		logger.error(e1);
 						}
@@ -274,7 +273,7 @@ public class SteamBathManager
 						i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_STARRYSKY, 
 								I2CComm.LEDRGB_SET_AUTO, request, parms);
 					}
-					catch (UnsupportedBusNumberException | IOException | InterruptedException e1) 
+					catch (IOException | InterruptedException e1) 
 					{
 						// TODO Auto-generated catch block
 			    		logger.error(e1);
@@ -307,7 +306,7 @@ public class SteamBathManager
 						i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_STARRYSKY, 
 								I2CComm.LEDRGB_SET_MANUAL, request, parms);	
 					}
-					catch (UnsupportedBusNumberException | IOException | InterruptedException e1) 
+					catch (IOException | InterruptedException e1) 
 					{
 						// TODO Auto-generated catch block
 			    		logger.error(e1);
@@ -395,7 +394,7 @@ public class SteamBathManager
 							i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_RGBSTRIPE, 
 											  I2CComm.LEDRGB_SET_BRIGHTNESS, request, parms);
 						}
-						catch(UnsupportedBusNumberException | IOException | InterruptedException e1)
+						catch(IOException | InterruptedException e1)
 						{
 				    		logger.error(e1);
 						}
@@ -436,7 +435,7 @@ public class SteamBathManager
 						i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_RGBSTRIPE, 
 								I2CComm.LEDRGB_SET_AUTO, request, parms);
 					}
-					catch (UnsupportedBusNumberException | IOException | InterruptedException e1) 
+					catch (IOException | InterruptedException e1) 
 					{
 						// TODO Auto-generated catch block
 			    		logger.error(e1);
@@ -469,7 +468,7 @@ public class SteamBathManager
 						i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_RGBSTRIPE, 
 								I2CComm.LEDRGB_SET_MANUAL, request, parms);	
 					}
-					catch (UnsupportedBusNumberException | IOException | InterruptedException e1) 
+					catch (IOException | InterruptedException e1) 
 					{
 						// TODO Auto-generated catch block
 			    		logger.error(e1);
@@ -593,7 +592,7 @@ public class SteamBathManager
 			i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_STARRYSKY, 
 					I2CComm.LEDRGB_SWITCH_ON_OFF, request, parms);
 		} 
-		catch (UnsupportedBusNumberException | IOException | InterruptedException e1) 
+		catch (IOException | InterruptedException e1) 
 		{
 			// TODO Auto-generated catch block
     		logger.error(e1);
@@ -625,7 +624,7 @@ public class SteamBathManager
 			i2c.prepareCommand(I2CComm.I2C_LIGHTS_AND_STEAM, I2CComm.CTRLID_RGBSTRIPE, 
 							I2CComm.LEDRGB_SWITCH_ON_OFF, request, parms);
 		} 
-		catch (UnsupportedBusNumberException | IOException | InterruptedException e1) 
+		catch (IOException | InterruptedException e1) 
 		{
 			// TODO Auto-generated catch block
     		logger.error(e1);

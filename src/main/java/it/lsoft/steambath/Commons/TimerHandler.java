@@ -4,6 +4,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 
 import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
 
 import org.apache.log4j.Logger;
 
@@ -32,7 +33,8 @@ public class TimerHandler extends Thread {
     		{
     			logger.error(e);
 			}
-    		this.component.setText(df.format(new Date()));
+    		String now = df.format(new Date());
+    		SwingUtilities.invokeLater(() -> component.setText(now));
     	}
     }
 }

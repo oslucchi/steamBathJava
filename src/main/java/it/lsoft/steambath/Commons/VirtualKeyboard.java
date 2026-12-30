@@ -9,6 +9,9 @@ import static java.awt.event.KeyEvent.VK_SHIFT;
 import static java.awt.event.KeyEvent.VK_WINDOWS;
 
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.KeyboardFocusManager;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 
 import javax.swing.JFrame;
@@ -78,6 +81,32 @@ public class VirtualKeyboard extends JFrame {
     }
     
     /**
+     * Sends the key straight to the focused field. Simulating a numeric pad key at
+     * system level depends on NumLock: when it is off, 7 means Home and 4 means Left.
+     */
+    private static void typeIntoFocusedField(int keycode) {
+        Component target = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        if (target == null)
+            return;
+
+        char c;
+        if (keycode >= KeyEvent.VK_NUMPAD0 && keycode <= KeyEvent.VK_NUMPAD9)
+            c = (char) ('0' + keycode - KeyEvent.VK_NUMPAD0);
+        else switch (keycode) {
+            case KeyEvent.VK_MULTIPLY: c = '*'; break;
+            case KeyEvent.VK_ADD:      c = '+'; break;
+            case KeyEvent.VK_SUBTRACT: c = '-'; break;
+            case KeyEvent.VK_DECIMAL:  c = '.'; break;
+            case KeyEvent.VK_DIVIDE:   c = '/'; break;
+            default:                   c = (char) keycode; break; // same as ASCII, Enter included
+        }
+        long now = System.currentTimeMillis();
+        target.dispatchEvent(new KeyEvent(target, KeyEvent.KEY_PRESSED, now, 0, keycode, c));
+        target.dispatchEvent(new KeyEvent(target, KeyEvent.KEY_TYPED, now, 0, KeyEvent.VK_UNDEFINED, c));
+        target.dispatchEvent(new KeyEvent(target, KeyEvent.KEY_RELEASED, now, 0, keycode, c));
+    }
+
+    /**
      * Performs a mouse click event on the key. Mouse click generally send a key associated
      * with the source of the event object to the currently focusable foreground application.
      * @param evt 
@@ -139,8 +168,7 @@ public class VirtualKeyboard extends JFrame {
         }
         
         if(!specialkey) {
-            Keyboard.typeKey(keycode);
-            Keyboard.releaseAllSpecialKeys();
+            typeIntoFocusedField(keycode);
         }
     }
     

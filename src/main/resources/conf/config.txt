@@ -75,3 +75,8 @@ timerManual = 30
 minRedVal = 4
 minGreenVal = 2
 minBlueVal = 8
+
+[screen]
+dimAfterSecs = 300
+dotDiameterMm = 8
+diagonalInches = 7

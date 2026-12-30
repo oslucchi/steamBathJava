@@ -672,7 +672,7 @@ public class SteambathConfiguration
 		timer.setBackground(Color.WHITE);
 		timer.setFont(new Font("Arsenal", Font.PLAIN, 18));
 		timer.setBounds(483, 778, 51, 32);
-		timer.setValue(parms.getHumidity());
+		timer.setValue(parms.getTimer());
 		timer.setName("timer");
 		add(timer);
 		
@@ -681,7 +681,7 @@ public class SteambathConfiguration
 		humidity.setBackground(Color.WHITE);
 		humidity.setFont(new Font("Arsenal", Font.PLAIN, 18));
 		humidity.setBounds(119, 778, 51, 32);
-		humidity.setValue(parms.getTemperature());
+		humidity.setValue(parms.getHumidity());
 		humidity.setName("humidity");
 		add(humidity);
 		
@@ -690,7 +690,7 @@ public class SteambathConfiguration
 		temperature.setBackground(Color.WHITE);
 		temperature.setFont(new Font("Arsenal", Font.PLAIN, 18));
 		temperature.setBounds(335, 778, 50, 32);
-		temperature.setValue(parms.getTimer());
+		temperature.setValue(parms.getTemperature());
 		temperature.setName("temperature");
 		add(temperature);
 

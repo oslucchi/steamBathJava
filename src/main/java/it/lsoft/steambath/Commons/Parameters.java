@@ -1,7 +1,11 @@
 package it.lsoft.steambath.Commons;
 
-import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 import org.apache.log4j.Logger;
 import org.ini4j.Ini;
@@ -43,6 +47,10 @@ public class Parameters
 	int temperature = 40;
 	int timer = 30;
 	
+	int dimAfterSecs;
+	double dimDotMm;
+	double screenDiagonalInches;
+
 	int[] lightsFadeTimer = new int[2];
 	int[] lightsFadeLowerBound = new int[3];
 	
@@ -58,6 +66,14 @@ public class Parameters
 		return instance;
 	}
 	
+	/** Settings live outside the jar: -Dsteambath.config=..., or ~/.steambath/config.txt */
+	private static Path configFile()
+	{
+		String path = System.getProperty("steambath.config");
+		return (path != null ? Path.of(path) : Path.of(System.getProperty("user.home"), ".steambath", "config.txt"))
+				.toAbsolutePath();
+	}
+
 	public Parameters rescan() throws IOException
 	{
 		instance = new Parameters(confFilePath);
@@ -72,7 +88,20 @@ public class Parameters
 	    // Leggere i Parametri con cui gira questa istanza dell'applicazione
 		try 
 		{
-			ini = new Wini(getClass().getResourceAsStream(confFilePath));
+			Path file = configFile();
+			if (Files.notExists(file))
+			{
+				// First run: start from the defaults shipped in the jar
+				Files.createDirectories(file.getParent());
+				try (InputStream defaults = getClass().getResourceAsStream(confFilePath))
+				{
+					Files.copy(defaults, file);
+				}
+			}
+			try (InputStream in = Files.newInputStream(file))
+			{
+				ini = new Wini(in);
+			}
 		}
 		catch (IOException e) 
 		{
@@ -150,6 +179,11 @@ public class Parameters
 		temperature = Integer.parseUnsignedInt(ini.get("steamGen", "temperature"));
 		timer = Integer.parseUnsignedInt(ini.get("steamGen", "timer"));
 		
+		// optional section: older configuration files do not have it
+		dimAfterSecs = Integer.parseInt(getOrDefault("screen", "dimAfterSecs", "300"));
+		dimDotMm = Double.parseDouble(getOrDefault("screen", "dotDiameterMm", "8"));
+		screenDiagonalInches = Double.parseDouble(getOrDefault("screen", "diagonalInches", "7"));
+
 		if ((lightsFadeTimer[0] = Integer.parseInt(ini.get("fade", "timerAuto"))) > 600)
 		{
 			lightsFadeTimer[0] = 600; 
@@ -161,6 +195,25 @@ public class Parameters
 		lightsFadeLowerBound[RED] = Integer.parseInt(ini.get("fade", "minRedVal"));
 		lightsFadeLowerBound[GREEN] = Integer.parseInt(ini.get("fade", "minGreenVal"));
 		lightsFadeLowerBound[BLUE] = Integer.parseInt(ini.get("fade", "minBlueVal"));
+	}
+
+	private String getOrDefault(String section, String key, String defaultValue)
+	{
+		String value = ini.get(section, key);
+		return value != null ? value : defaultValue;
+	}
+
+	/** Seconds without touches before the screen goes black, 0 = never */
+	public int getDimAfterSecs() {
+		return dimAfterSecs;
+	}
+
+	public double getDimDotMm() {
+		return dimDotMm;
+	}
+
+	public double getScreenDiagonalInches() {
+		return screenDiagonalInches;
 	}
 
 	public void setTimers()
@@ -462,15 +515,15 @@ public class Parameters
 		ini.put("starry", "redTmrHours", starryTimers[RED][HOURS]);
 		ini.put("starry", "redTmrMins", starryTimers[RED][MINS]);
 		ini.put("starry", "redTmrSecs", starryTimers[RED][SECS]);
-		ini.put("starry", "redTmrMils", starryTimers[RED][TENTH_OF_MILS]);
+		ini.put("starry", "redTmrTenthMils", starryTimers[RED][TENTH_OF_MILS]);
 		ini.put("starry", "greenTmrHours", starryTimers[GREEN][HOURS]);
 		ini.put("starry", "greenTmrMins", starryTimers[GREEN][MINS]);
 		ini.put("starry", "greenTmrSecs", starryTimers[GREEN][SECS]);
-		ini.put("starry", "greenTmrMils", starryTimers[GREEN][TENTH_OF_MILS]);
+		ini.put("starry", "greenTmrTenthMils", starryTimers[GREEN][TENTH_OF_MILS]);
 		ini.put("starry", "blueTmrHours", starryTimers[BLUE][HOURS]);
 		ini.put("starry", "blueTmrMins", starryTimers[BLUE][MINS]);
 		ini.put("starry", "blueTmrSecs", starryTimers[BLUE][SECS]);
-		ini.put("starry", "blueTmrMils", starryTimers[BLUE][TENTH_OF_MILS]);
+		ini.put("starry", "blueTmrTenthMils", starryTimers[BLUE][TENTH_OF_MILS]);
 
 		ini.put("lights", "redMin", lights[RED][MIN]);
 		ini.put("lights", "redMax", lights[RED][MAX]);
@@ -484,15 +537,15 @@ public class Parameters
 		ini.put("lights", "redTmrHours", lightsTimers[RED][HOURS]);
 		ini.put("lights", "redTmrMins", lightsTimers[RED][MINS]);
 		ini.put("lights", "redTmrSecs", lightsTimers[RED][SECS]);
-		ini.put("lights", "redTmrMils", lightsTimers[RED][TENTH_OF_MILS]);
+		ini.put("lights", "redTmrTenthMils", lightsTimers[RED][TENTH_OF_MILS]);
 		ini.put("lights", "greenTmrHours", lightsTimers[GREEN][HOURS]);
 		ini.put("lights", "greenTmrMins", lightsTimers[GREEN][MINS]);
 		ini.put("lights", "greenTmrSecs", lightsTimers[GREEN][SECS]);
-		ini.put("lights", "greenTmrMils", lightsTimers[GREEN][TENTH_OF_MILS]);
+		ini.put("lights", "greenTmrTenthMils", lightsTimers[GREEN][TENTH_OF_MILS]);
 		ini.put("lights", "blueTmrHours", lightsTimers[BLUE][HOURS]);
 		ini.put("lights", "blueTmrMins", lightsTimers[BLUE][MINS]);
 		ini.put("lights", "blueTmrSecs", lightsTimers[BLUE][SECS]);
-		ini.put("lights", "blueTmrMils", lightsTimers[BLUE][TENTH_OF_MILS]);
+		ini.put("lights", "blueTmrTenthMils", lightsTimers[BLUE][TENTH_OF_MILS]);
 
 		ini.put("manual", "starryManRedVal", starryManual[RED]);
 		ini.put("manual", "starryManGreenVal", starryManual[GREEN]);
@@ -516,14 +569,18 @@ public class Parameters
 
 		try 
 		{
-			ini.store(new File(getClass().getResource(confFilePath).getPath()));
-			System.out.println(Integer.valueOf(ini.get("lights", "redMin")) + " " + 
-							   Integer.valueOf(ini.get("lights", "redMax")) + " " + 
-							   Integer.valueOf(ini.get("lights", "redSpeed")));
+			// Write aside and rename, so a power cut cannot leave a truncated file
+			Path file = configFile();
+			Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+			try (OutputStream out = Files.newOutputStream(tmp))
+			{
+				ini.store(out);
+			}
+			Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 		}
 		catch (IOException e)
 		{
-			e.printStackTrace();
+			logger.error("Cannot save the configuration", e);
 		}
 	}
 

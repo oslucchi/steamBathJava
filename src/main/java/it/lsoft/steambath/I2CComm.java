@@ -1,13 +1,10 @@
 package it.lsoft.steambath;
 
 import java.io.IOException;
+import java.util.HexFormat;
 
 import org.apache.log4j.Logger;
 
-import com.pi4j.io.i2c.I2CBus;
-import com.pi4j.io.i2c.I2CDevice;
-import com.pi4j.io.i2c.I2CFactory;
-import com.pi4j.io.i2c.I2CFactory.UnsupportedBusNumberException;
 
 import it.lsoft.steambath.Commons.Parameters;
 
@@ -41,18 +38,17 @@ public class I2CComm {
     public static final byte I2CCMD_AUTO = 0x3;
     public static final byte I2CCMD_MANUAL = 0x3;
     
-    private static final byte NULL = 0x0;
+    private static final int MAX_ATTEMPTS = 10;
 
-    private I2CDevice starry;
-    private I2CDevice lights;
-    
-    private byte[] readBuffer = new byte[256];
-    private byte[] writeBuffer = new byte[256];
-	private boolean runsInDebugMode = false;
-	private SerialHandler serial;
+    private final I2CTransport transport;
+
+    public I2CComm(I2CTransport transport)
+    {
+    	this.transport = transport;
+    }
 
     public boolean prepareCommand(byte deviceId, byte unityId, byte cmdId, byte[] request, Parameters parms) 
-    		throws UnsupportedBusNumberException, IOException, InterruptedException
+    		throws IOException, InterruptedException
     {
     	byte len = -1;
 		byte[] command = new byte[256];
@@ -211,177 +207,66 @@ public class I2CComm {
 		}
 		catch(Exception e)
 		{
-			logger.error("Exception: " + e.getMessage() + " writing msg to ctrl " + deviceId);
+			logger.error("Command failed on ctrl " + deviceId, e);
 			return false;
 		}
     }
     
-    private void memset(byte[] buffer, int size, byte value)
+    /**
+     * Writes the command and waits for the Arduino's status.
+     * Response: byte 0 = length, byte 1 = status (0x00 ok, 0xFE not ready yet, 0xFF rejected).
+     *
+     * @return false if the Arduino could not be reached or never became ready
+     */
+    public boolean sendCommand(byte[] cmd) throws IOException, InterruptedException
     {
-    	for(int i = 0; i < size; i++)
-    	{
-    		buffer[i] = value;
-    	}
-    }
-
-	public void alertDeviceOnStart() throws IOException
-    {
-    	memset(readBuffer, readBuffer.length, NULL);
-    	memset(writeBuffer, writeBuffer.length, NULL);
-    	writeBuffer[0] = I2CCMD_MASTER_START;
-    	try
-    	{
-	    	starry.write(writeBuffer, 0, 1);
-	    	Thread.sleep(100);
-	    	starry.read(readBuffer, 0, 2);
-	    	if (readBuffer[1] != I2CCMD_ACK)
-	    	{
-	    		// TODO: gestire errore
-	    		return;
-	    	}
-    	}
-    	catch(Exception e)
-    	{
-    		logger.error(e);
-    	}
-
-    	memset(readBuffer, readBuffer.length, NULL);
-    	try
-    	{
-	    	lights.write(writeBuffer, 0, 1);
-	    	Thread.sleep(100);
-	    	lights.read(readBuffer, 0, 2);
-	    	if (readBuffer[1] != I2CCMD_ACK)
-	    	{
-	    		// TODO: gestire errore
-	    		return;
-	    	}
-    	}
-    	catch(Exception e)
-    	{
-    		logger.error(e);
-    	}
-    }
-
-    public I2CComm(boolean debug) throws Exception
-    {
-    	if (!debug)
-    	{
-	        I2CBus i2c = I2CFactory.getInstance(I2CBus.BUS_1);
-	        // starry = i2c.getDevice(I2C_LIGHTS_AND_STEAM);
-	        lights = i2c.getDevice(I2C_LIGHTS_AND_STEAM);
-		}
-    	else
-    	{
-    		runsInDebugMode = true;
-	        serial = new SerialHandler("/dev/ttyUSB0");
-	        if (serial.out == null)
-	        {
-	        	throw (new Exception("COMM not working"));
-	        }
-	        starry = null;
-	        lights = null;
-    	}
-    }
-    
-    public boolean sendCommandOnI2C(byte[] cmd) throws UnsupportedBusNumberException, IOException, InterruptedException
-    {
-        I2CDevice ctrl = null;
-
 		byte[] readBuffer = new byte[128];
-		
-//		if (cmd[0] == CTRLID_STARRYSKY)
-//		{
-//			ctrl = starry;
-//		}
-//		else if (cmd[0] == CTRLID_RGBSTRIPE)
-//		{
-//			ctrl = lights;
-//		}
-		ctrl = lights;
 
 		logger.trace("writing a total of " + cmd[1] + " bytes.");
-		try
-		{
-			ctrl.write(cmd, 1, cmd[1]);
-		}
-		catch(IOException e)
-		{
-			logger.error("Exception: " + e.getMessage() + ", trace:");
-			logger.error(e);
-		}
+		transport.write(cmd, 1, cmd[1]);
 
-		Thread.sleep(50);
-		int bytesRead = 0;
-		logger.trace("Going to receive message.");
-    	boolean pendingHdr = true;
-    	int doItAgain = 0;
-		do {
-	    	try
-	    	{
-	    		bytesRead = ctrl.read(readBuffer, 0, readBuffer.length);
-	    	}
-	    	catch(IOException e)
-	    	{
-	    		logger.error(e);
-	    	}
-
-	    	if (bytesRead < 2)
-    		{
-	    		logger.error("Something went wrong... restarting");
-    			return false;
-    		}
-    		else
-    		{
-    			logger.trace("Message received. Status is " + ((int)readBuffer[1]));
-	    		switch(readBuffer[1])
-	    		{
-	    		case (byte) 0xFF:
-	    			logger.trace("Rejection received");
-	    		case 0:
-	    			pendingHdr = false;
-	    			break;
-
-	    		case (byte)0xFE:
-	    			// Wait for an answer
-	    			if (++doItAgain == 10)
-	    			{
-	    				logger.error("No answer received, command aborted");
-		    			pendingHdr = false;
-	    			}
-	    			else
-					{
-	    				logger.trace("No answer ready yet, keep pushing");
-	    				Thread.sleep(50);
-					}
-	    			break;
-	    		}
-    		}
-		} while(pendingHdr);
-		
-		if (readBuffer[0] > 2)
+		for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++)
 		{
-			String msg = "";
-			logger.trace("Reading response " + readBuffer[0] + " bytes long");
-    		for(int i = 0; i < readBuffer[0]; i++)
-    		{
-    			msg += " " + String.format("0x%02X", readBuffer[i]);
+			Thread.sleep(50);
+			int bytesRead = transport.read(readBuffer, 0, readBuffer.length);
+			if (bytesRead < 2)
+			{
+				logger.error("Short answer from the Arduino: " + bytesRead + " bytes");
+				return false;
 			}
-    		logger.trace("Response is: '" + msg + "'");
+
+			int status = readBuffer[1] & 0xFF;
+			logger.trace("Message received. Status is " + status);
+			switch (status)
+			{
+			case 0xFF:
+				logger.warn("Rejection received");
+				logResponse(readBuffer);
+				return true;
+
+			case 0x00:
+				logResponse(readBuffer);
+				return true;
+
+			case 0xFE:
+				logger.trace("No answer ready yet, keep pushing");
+				break;
+
+			default:
+				logger.warn("Unknown status " + status + ", retrying");
+				break;
+			}
 		}
-		return true;
+		logger.error("No answer received, command aborted");
+		return false;
     }
 
-    private boolean sendCommandOnSerial(byte[] cmd) throws UnsupportedBusNumberException, IOException, InterruptedException
+    private void logResponse(byte[] response)
     {
-    	return serial.serialWrite(cmd);
-    }
-    
-    public boolean sendCommand(byte[] cmd) throws UnsupportedBusNumberException, IOException, InterruptedException
-    {
-    	if (runsInDebugMode)
-    		return sendCommandOnSerial(cmd);
-    	else
-    		return sendCommandOnI2C(cmd);
+    	int len = Math.min(response[0] & 0xFF, response.length);
+    	if (len > 2)
+    	{
+    		logger.trace("Response is: " + HexFormat.ofDelimiter(" ").formatHex(response, 0, len));
+    	}
     }
 }

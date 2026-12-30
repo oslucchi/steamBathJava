@@ -1,0 +1,21 @@
+[Unit]
+Description=Steam bath controller
+After=systemd-user-sessions.service
+Conflicts=getty@tty7.service
+
+[Service]
+User=@USER@
+PAMName=login
+TTYPath=/dev/tty7
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty7
+EnvironmentFile=-/etc/default/steambath
+WorkingDirectory=/opt/steambath
+ExecStart=/usr/bin/xinit /opt/steambath/session.sh -- /usr/bin/X :0 vt7 -keeptty -nolisten tcp
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
