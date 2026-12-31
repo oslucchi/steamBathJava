@@ -24,6 +24,7 @@ import javax.swing.JToggleButton;
 // import chrriis.dj.nativeswing.swtimpl.components.JWebBrowser;
 import it.lsoft.steambath.Commons.NumericField;
 import it.lsoft.steambath.Commons.Parameters;
+import it.lsoft.steambath.Commons.SlideSwitch;
 import it.lsoft.steambath.Commons.TimerHandler;
 import it.lsoft.steambath.Commons.VirtualKeyboard;
 import it.lsoft.steambath.Commons.Visualizer;
@@ -66,6 +67,8 @@ public class SteamBathManager
 	private Unit starry, lights;
 	private JLabel message;
 	private boolean busy = false;
+	private SlideSwitch houseLight;
+	private boolean cabinBefore = false; // were the cabin lights on when the house light replaced them?
 	
 	/**
 	 * Create the application.
@@ -314,6 +317,11 @@ public class SteamBathManager
 		message.setBounds(32, 610, 548, 30);
 		add(message);
 
+		houseLight = new SlideSwitch("House light", this::houseLightTapped);
+		houseLight.setFont(new Font("Arsenal", Font.PLAIN, 26));
+		houseLight.setBounds(32, 76, 536, 88);
+		add(houseLight);
+
 		MusicPanel music = new MusicPanel(parms);
 		music.setLocation(32, 664);
 		add(music);
@@ -420,7 +428,45 @@ public class SteamBathManager
 			commands.addAll(modeCommands(u, u.autoShown));
 		}
 		commands.add(command(u, I2CComm.LEDRGB_SWITCH_ON_OFF, on ? 1 : 0));
-		send(commands, () -> u.toggle.setSelected(on));
+		send(commands, () -> {
+			u.toggle.setSelected(on);
+			if (u == lights)
+			{
+				houseLight.setOn(false); // same lamps: the cabin lights take over
+			}
+		});
+	}
+
+	/** Bright white on the lamps of the cabin lights. Switching it off brings back what was there before. */
+	private void houseLightTapped(boolean on)
+	{
+		List<MiniLink.Command> commands = new ArrayList<>();
+		if (on)
+		{
+			boolean before = lights.toggle.isSelected();
+			if (tglFade.isSelected())
+			{
+				commands.addAll(fadeCommands(false)); // or the Mini would soon change the colour
+			}
+			int[] white = parms.getHouseLight();
+			commands.add(() -> i2c.setColour(lights.id, white));
+			commands.add(command(lights, I2CComm.LEDRGB_SWITCH_ON_OFF, 1));
+			send(commands, () -> {
+				cabinBefore = before;
+				tglFade.setSelected(false);
+				lights.toggle.setSelected(false);
+				houseLight.setOn(true);
+				link.askStatus(this::showStatus);
+			});
+			return;
+		}
+		boolean restore = cabinBefore;
+		commands.addAll(restore ? modeCommands(lights, lights.autoShown)
+				: List.of(command(lights, I2CComm.LEDRGB_SWITCH_ON_OFF, 0)));
+		send(commands, () -> {
+			houseLight.setOn(false);
+			lights.toggle.setSelected(restore);
+		});
 	}
 
 	private void modeTapped(Unit u, boolean auto)
@@ -461,12 +507,17 @@ public class SteamBathManager
 	{
 		boolean on = tglFade.isSelected();
 		tglFade.setSelected(!on);
-		send(List.of(command(lights, I2CComm.LEDRGB_FADE_IN_OUT, on ? 1 : 0, on ? 2 : 0),
-				command(starry, I2CComm.LEDRGB_FADE_IN_OUT, on ? 1 : 0, on ? 1 : 0)),
+		send(fadeCommands(on),
 				() -> {
 					tglFade.setSelected(on);
 					link.askStatus(this::showStatus); // the end of the fading puts both lights in auto
 				});
+	}
+
+	private List<MiniLink.Command> fadeCommands(boolean on)
+	{
+		return List.of(command(lights, I2CComm.LEDRGB_FADE_IN_OUT, on ? 1 : 0, on ? 2 : 0),
+				command(starry, I2CComm.LEDRGB_FADE_IN_OUT, on ? 1 : 0, on ? 1 : 0));
 	}
 
 	private List<MiniLink.Command> modeCommands(Unit u, boolean auto)
@@ -510,6 +561,8 @@ public class SteamBathManager
 	{
 		boolean fading = tglFade.isSelected();
 		tglFade.setEnabled(!busy);
+		houseLight.setEnabled(!busy);
+		houseLight.repaint();
 		// while fading the Mini decides by itself
 		starry.enable(!busy && !fading);
 		lights.enable(!busy && !fading);
@@ -543,7 +596,20 @@ public class SteamBathManager
 	{
 		boolean fading = stripe.fading() || sky.fading();
 		tglFade.setSelected(fading);
-		show(lights, stripe, fading);
+		boolean white = stripe.shows(parms.getHouseLight());
+		if (white && !houseLight.isOn())
+		{
+			cabinBefore = false; // found lit, for example after a restart of the application
+		}
+		houseLight.setOn(white);
+		if (white)
+		{
+			lights.toggle.setSelected(false);
+		}
+		else
+		{
+			show(lights, stripe, fading);
+		}
 		show(starry, sky, fading);
 		updateEnabled();
 	}

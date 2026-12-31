@@ -9,6 +9,8 @@ lights (RGB LED strip) and the starry sky (high-visibility LED).
 |---|---|
 | Pi application (Java) | this repository, branch `upgrade-java25-pi4j4`, based on `develop`, not merged |
 | Mini firmware (C++) | `../lights`, `github.com/oslucchi/lights`, branch `fix-command-buffer`, based on `develop` |
+| Boards (KiCad) | `../PCB`, `github.com/oslucchi/PCB` (private) |
+| Older work (2019) | GitHub `steambath_pcb` (Eagle boards), `steamGen` (first firmware for the steam generator) |
 | Pi | `nebbiolo`, 192.168.200.105, user `osvaldo` |
 
 In both repositories `master` is older than `develop`: do not start from it.
@@ -19,8 +21,8 @@ In both repositories `master` is older than `develop`: do not start from it.
 |---|---|
 | Java 25, Pi4J 4.0.2 | done, deployed to the Pi |
 | Command bytes identical to the previous version, except the timer fix | covered by tests |
-| Mini losing sync | fixed in the firmware, tested in a simulation on the PC; **Mini flashed on 2026-12-31**, not yet tried with the Pi |
-| Buttons show the real state | done on both sides, tested on the PC with the real firmware code; **needs the new firmware**, not tried on the hardware |
+| Mini losing sync | fixed in the firmware, tested in a simulation on the PC; **Mini flashed on 2026-12-31**, answers the Pi |
+| Buttons show the real state | the real Mini answers the status request (2026-12-31); restart of the Mini with a light on still to try |
 | Main screen, lights on/off | work on the real hardware (2026-12-30, old Mini firmware) |
 | Keypad with Del, number validation, dimming | tested on a virtual display, not on the touchscreen |
 | Static address | active (Wi-Fi only) |
@@ -29,7 +31,8 @@ In both repositories `master` is older than `develop`: do not start from it.
 | Settings after a power cut | fixed after a real failure; not retested with a real power cut |
 | Screen rotation | done on the Pi (the screen is mounted vertically) |
 | Power supply | **too weak**: the Pi reports low voltage and slows down |
-| Music on the main screen | tested on the PC with the real player and stations; **not deployed**: the Pi was off. No sound heard yet |
+| Music on the main screen | deployed; 49 files copied on 2026-12-31, **not heard yet** |
+| House light (bright white) | deployed on 2026-12-31, tested on the PC with the real firmware code, **not seen on the real lamps yet** |
 | Steam generator | **not started**, see below |
 
 ## Resume here
@@ -163,7 +166,7 @@ Use `I2CImplementation.DIRECT`.
   - `music/`: `MusicPanel` (controls), `MusicPlayer` (drives mpv), `MusicSource` (folders and stations)
   - `I2CTransport`: raw bytes; `Pi4jTransport` (real), `SimulatedTransport` (PC)
   - `Commons/`: `Parameters` (settings), `ScreenDimmer`, `VirtualKeyboard` (keypad),
-    `NumericField` (validation), `Fonts` (bundled Arsenal font, SIL OFL)
+    `NumericField` (validation), `SlideSwitch` (house light), `Fonts` (bundled Arsenal font, SIL OFL)
 - `src/test/`: tests, and the reference I2C frames recorded from the old code
 - `deploy/`: scripts and service for the Pi
 
@@ -203,7 +206,7 @@ Raspberry Pi 3 Model B+, Raspberry Pi OS Lite 64-bit (Debian 13). `sudo` asks fo
 
 - **Dimming:** `[screen]` in the settings file: `dimAfterSecs` (300, 0 = never), `dotDiameterMm` (8),
   `diagonalInches` (7). The dot size assumes 600x1024 pixels. The touch that wakes the screen is
-  swallowed. The backlight stays on.
+  swallowed. The mouse arrow is hidden while black. The backlight stays on.
 - **Numbers:** fields take digits only. Out-of-range values become the nearest allowed one, and an empty
   field gets its previous value back. Colours 0-255, timers 0-127, fade 0-600 s (auto) and 30-7679 s (manual).
 - **Buttons follow the Mini:** a tap locks the controls until the Mini confirms; if it does not, the button
@@ -213,6 +216,11 @@ Raspberry Pi 3 Model B+, Raspberry Pi OS Lite 64-bit (Debian 13). `sudo` asks fo
   application asks once and stops.
 - **While Fade is on** the light buttons are locked and Auto/Manual is not updated: the Mini alternates
   the two by itself. Switching Fade off leaves both lights in Auto.
+- **House light:** slide or tap. It lights the RGB strip in white (`[houseLight]` red, green, blue in the
+  settings file, 255 each: lower one if the white looks tinted), stopping Fade if needed. Switching it off
+  brings the cabin lights back if they were on. Tapping Cabin lights replaces it with the colours.
+- **Music:** the master copy is on the PC in `/archive/Music`, one folder per choice. After adding files there:
+  `rsync -rt --modify-window=1 /archive/Music/ osvaldo@192.168.200.105:music/`
 - **Music** plays until it is stopped. Each subfolder of `~/music` is a choice, played in random order; new
   ones appear without a restart. Stations are in `[radio]` of the settings file, `name = address`. If a
   station fails, the first folder plays instead. Settings: `[music]` (`folder`, `volume`, `choice`).

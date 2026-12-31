@@ -65,8 +65,8 @@ class MiniLinkTest
 	@Test
 	void reportsTheStateOfBothUnits() throws Exception
 	{
-		Mini mini = new Mini(8, 0, 10, 20, 30, 1, 0, 2);
-		LightStatus expected = new LightStatus(true, false, true);
+		Mini mini = new Mini(8, 0, 10, 20, 255, 1, 0, 2);
+		LightStatus expected = new LightStatus(true, false, true, 10, 20, 255);
 		assertEquals(new Both(expected, expected), ask(new MiniLink(new I2CComm(mini), told::incrementAndGet)));
 		assertEquals(List.of(1, 2), mini.askedUnits);
 	}
@@ -91,7 +91,7 @@ class MiniLinkTest
 		mini.answer(2, 0); // an acknowledgement is not a status
 		assertEquals(new Both(null, null), ask(link));
 		mini.answer(8, 0, 0, 0, 0, 0, 1, 0);
-		assertEquals(new LightStatus(false, true, false), ask(link).stripe());
+		assertEquals(new LightStatus(false, true, false, 0, 0, 0), ask(link).stripe());
 	}
 
 	@Test
@@ -103,5 +103,16 @@ class MiniLinkTest
 				List.of(() -> sent.add(1), () -> !sent.add(2), () -> sent.add(3)), result::add);
 		assertEquals(false, result.poll(3, TimeUnit.SECONDS));
 		assertEquals(List.of(1, 2), sent);
+	}
+
+	@Test
+	void recognisesTheHouseLight()
+	{
+		int[] white = { 255, 240, 200 };
+		assertTrue(new LightStatus(true, false, false, 255, 240, 200).shows(white));
+		assertFalse(new LightStatus(false, false, false, 255, 240, 200).shows(white), "off");
+		assertFalse(new LightStatus(true, true, false, 255, 240, 200).shows(white), "passing by in auto");
+		assertFalse(new LightStatus(true, false, true, 255, 240, 200).shows(white), "fading");
+		assertFalse(new LightStatus(true, false, false, 32, 8, 48).shows(white), "another colour");
 	}
 }

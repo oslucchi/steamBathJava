@@ -240,12 +240,20 @@ public class I2CComm {
     	switch (answer[0])
     	{
     	case 8:
-    		return new LightStatus(answer[5] != 0, answer[6] != 0, answer[7] != 0);
+    		return new LightStatus(answer[5] != 0, answer[6] != 0, answer[7] != 0,
+    				answer[2] & 0xFF, answer[3] & 0xFF, answer[4] & 0xFF);
     	case 5: // only the RGB values
     		return null;
     	default:
     		throw new IOException("unexpected status answer, " + answer[0] + " bytes long");
     	}
+    }
+
+    /** Lights a unit steadily with the given colour, whatever the settings say. It must also be switched on. */
+    public boolean setColour(byte unityId, int[] rgb) throws IOException, InterruptedException
+    {
+    	return sendCommand(new byte[] { I2C_LIGHTS_AND_STEAM, 6, unityId, LEDRGB_SET_MANUAL,
+    			(byte) rgb[0], (byte) rgb[1], (byte) rgb[2] });
     }
 
     private byte[] sendAndRead(byte[] cmd) throws IOException, InterruptedException

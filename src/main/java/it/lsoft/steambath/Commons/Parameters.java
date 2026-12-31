@@ -298,6 +298,17 @@ public class Parameters
 		return dimDotMm;
 	}
 
+	/** The white of the house light: lower a colour if the strip looks tinted */
+	public int[] getHouseLight() {
+		int[] rgb = new int[3];
+		String[] keys = { "red", "green", "blue" };
+		for (int i = 0; i < 3; i++)
+		{
+			rgb[i] = Math.clamp((int) Double.parseDouble(getOrDefault("houseLight", keys[i], "255")), 0, 255);
+		}
+		return rgb;
+	}
+
 	/** Every subfolder is something that can be chosen on the main screen */
 	public Path getMusicFolder() {
 		return Path.of(getOrDefault("music", "folder", "~/music").replaceFirst("^~", System.getProperty("user.home")));

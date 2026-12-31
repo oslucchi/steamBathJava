@@ -9,7 +9,7 @@ public class SimulatedTransport implements I2CTransport
 {
 	private static final Logger logger = Logger.getLogger(SimulatedTransport.class);
 
-	private final byte[][] state = new byte[3][3]; // [unit] on, mode, fading
+	private final byte[][] state = new byte[3][6]; // [unit] on, mode, fading, red, green, blue
 	private byte[] answer = { 2, 0 };
 
 	@Override
@@ -21,9 +21,10 @@ public class SimulatedTransport implements I2CTransport
 		switch (buffer[offset + 2])
 		{
 		case I2CComm.LEDRGB_GET_ACTUAL:
-			answer = new byte[] { 8, 0, 0, 0, 0, unit[0], unit[1], unit[2] };
+			answer = new byte[] { 8, 0, unit[3], unit[4], unit[5], unit[0], unit[1], unit[2] };
 			break;
 		case I2CComm.LEDRGB_SET_MANUAL:
+			System.arraycopy(buffer, offset + 3, unit, 3, 3);
 			unit[1] = 0;
 			break;
 		case I2CComm.LEDRGB_SET_AUTO:

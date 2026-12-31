@@ -2,15 +2,18 @@ package it.lsoft.steambath.Commons;
 
 import java.awt.AWTEvent;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.KeyboardFocusManager;
+import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
 import java.util.Random;
 
 import javax.swing.JComponent;
@@ -109,15 +112,24 @@ public class ScreenDimmer extends JComponent
 		heading = random.nextDouble() * 2 * Math.PI;
 		turn = 0;
 		black = true;
+		setCursor(noCursor());
 		setOpaque(true);
 		setVisible(true);
 		repaint();
 		animation.start();
 	}
 
+	/** Java has no "hidden" cursor: use an empty picture. */
+	private static Cursor noCursor()
+	{
+		return Toolkit.getDefaultToolkit().createCustomCursor(
+				new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB), new Point(0, 0), "none");
+	}
+
 	private void relight()
 	{
 		black = false;
+		setCursor(null);
 		animation.stop();
 		setOpaque(false);
 		getRootPane().repaint();

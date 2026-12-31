@@ -84,6 +84,11 @@ diagonalInches = 7
 [mini]
 statusSecs = 30
 
+[houseLight]
+red = 255
+green = 255
+blue = 255
+
 [music]
 folder = ~/music
 volume = 50
