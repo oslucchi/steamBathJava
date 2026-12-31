@@ -54,6 +54,8 @@ public class Steambath {
 		container.setLayout(new CardLayout());
 		container.add(sm, "sm");
 		container.add(conf, "conf");
+		container.add(conf.getPage2(), "conf2");
+		conf.getPage2().setVisible(false);
 		v.visualize("sm");
 
 		container.setUndecorated(true);
@@ -65,8 +67,16 @@ public class Steambath {
 		sm.startWatchingMini();
 
 		Parameters parms = Parameters.getInstance("/conf/config.txt");
+		ScreenDimmer dimmer = new ScreenDimmer(container.getRootPane(), parms.getDimAfterSecs() * 1000, dotPixels(parms));
+		conf.onSaved(() -> {
+			dimmer.configure(parms.getDimAfterSecs() * 1000, dotPixels(parms));
+			sm.settingsChanged();
+		});
+	}
+
+	private static int dotPixels(Parameters parms)
+	{
 		double pixelsPerMm = Math.hypot(600, 1024) / (parms.getScreenDiagonalInches() * 25.4);
-		new ScreenDimmer(container.getRootPane(), parms.getDimAfterSecs() * 1000,
-				(int) Math.round(parms.getDimDotMm() * pixelsPerMm));
+		return (int) Math.round(parms.getDimDotMm() * pixelsPerMm);
 	}
 }

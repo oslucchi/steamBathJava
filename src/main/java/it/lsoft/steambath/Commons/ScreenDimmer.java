@@ -33,7 +33,7 @@ public class ScreenDimmer extends JComponent
 	private static final double PIXELS_PER_FRAME = 1.25; // 25 pixels per second
 	private static final double MAX_TURN = 0.12; // radians per frame
 
-	private final int diameter;
+	private int diameter;
 	private final Timer idleTimer;
 	private final Timer animation = new Timer(FRAME_MS, e -> moveDot());
 	private final Random random = new Random();
@@ -69,10 +69,23 @@ public class ScreenDimmer extends JComponent
 
 		idleTimer = new Timer(idleMs, e -> dim());
 		idleTimer.setRepeats(false);
-		if (idleMs > 0)
+		Toolkit.getDefaultToolkit().addAWTEventListener(this::userActivity,
+				AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
+		restartIdleTimer();
+	}
+
+	public void configure(int newIdleMs, int newDiameter)
+	{
+		diameter = newDiameter;
+		idleTimer.setInitialDelay(newIdleMs);
+		restartIdleTimer();
+	}
+
+	private void restartIdleTimer()
+	{
+		idleTimer.stop();
+		if (idleTimer.getInitialDelay() > 0)
 		{
-			Toolkit.getDefaultToolkit().addAWTEventListener(this::userActivity,
-					AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
 			idleTimer.start();
 		}
 	}
@@ -87,7 +100,7 @@ public class ScreenDimmer extends JComponent
 		case KeyEvent.KEY_PRESSED:
 			if (!black)
 			{
-				idleTimer.restart();
+				restartIdleTimer();
 			}
 			break;
 		default:
@@ -133,10 +146,7 @@ public class ScreenDimmer extends JComponent
 		animation.stop();
 		setOpaque(false);
 		getRootPane().repaint();
-		if (idleTimer.getInitialDelay() > 0)
-		{
-			idleTimer.restart();
-		}
+		restartIdleTimer();
 	}
 
 	public boolean isBlack()

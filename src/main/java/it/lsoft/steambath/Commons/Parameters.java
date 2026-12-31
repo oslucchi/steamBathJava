@@ -298,6 +298,27 @@ public class Parameters
 		return dimDotMm;
 	}
 
+	/** Like the other setters: kept in memory until save() */
+	public void setHouseLight(int red, int green, int blue) {
+		ini.put("houseLight", "red", red);
+		ini.put("houseLight", "green", green);
+		ini.put("houseLight", "blue", blue);
+	}
+
+	public void setScreen(int dimAfterSecs, double dotMm, double diagonalInches) {
+		this.dimAfterSecs = dimAfterSecs;
+		this.dimDotMm = dotMm;
+		this.screenDiagonalInches = diagonalInches;
+		ini.put("screen", "dimAfterSecs", dimAfterSecs);
+		ini.put("screen", "dotDiameterMm", Stepper.format(dotMm));
+		ini.put("screen", "diagonalInches", Stepper.format(diagonalInches));
+	}
+
+	public void setStatusSecs(int secs) {
+		this.statusSecs = secs;
+		ini.put("mini", "statusSecs", secs);
+	}
+
 	/** The white of the house light: lower a colour if the strip looks tinted */
 	public int[] getHouseLight() {
 		int[] rgb = new int[3];

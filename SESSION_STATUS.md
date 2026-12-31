@@ -74,10 +74,6 @@ timer to 10 seconds and time it.
 - **Timers (Java, `Parameters.setTimers()`).** The value was not halved before being split over two
   bytes, so 10 seconds were read as 20 and 5 minutes as 9. The protocol did not change.
 
-#### Still open
-- **"Lower val" on the settings screen** always shows 4/2/8 and is not saved. The firmware does use
-  these values when fading out; they can only be changed in `config.txt` (`[fade]`, `min...Val`).
-
 ### 3. Steam generator: the next part of the project
 Osvaldo will explain the requirements. What exists today:
 - The settings screen stores humidity, temperature and timer. Nothing is sent to any device.
@@ -204,6 +200,10 @@ Raspberry Pi 3 Model B+, Raspberry Pi OS Lite 64-bit (Debian 13). `sudo` asks fo
 
 ## Behaviour to know about
 
+- **Settings pages:** two, with "Next page" / "Previous page" at the bottom. Save stores both pages, Cancel
+  drops the changes of both. The second one has the house light white, the dark screen, and how often the
+  lights are checked; these apply at once. Music folder and radio stations are shown there but can be
+  changed only in the file (the on-screen keypad has numbers only).
 - **Dimming:** `[screen]` in the settings file: `dimAfterSecs` (300, 0 = never), `dotDiameterMm` (8),
   `diagonalInches` (7). The dot size assumes 600x1024 pixels. The touch that wakes the screen is
   swallowed. The mouse arrow is hidden while black. The backlight stays on.

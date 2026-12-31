@@ -25,8 +25,8 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import java.util.HashMap;
+import java.util.Map;
 
 public class SteambathConfiguration 
 		extends JPanel
@@ -59,6 +59,10 @@ public class SteambathConfiguration
 	private JTextField lightsGreenSpeedVal;
 	private JTextField lightsBlueSpeedVal;
 	private Visualizer v;
+	private final SettingsPage2 page2 = new SettingsPage2();
+	private final transient Map<Component, Object> before = new HashMap<>();
+	private transient Runnable saveFirstPage;
+	private transient Runnable saved = () -> { };
 	private VirtualKeyboard keyb;
 	private JTextField starryRedTmrHoursVal;
 	private JTextField starryGreenTmrHoursVal;
@@ -97,6 +101,8 @@ public class SteambathConfiguration
 	{
 		initialize();
 		limitFields();
+		page2.show(parms);
+		remember();
 	}
 
 	private void limitFields()
@@ -128,6 +134,90 @@ public class SteambathConfiguration
 			{
 				NumericField.limit(field, 0, 255);
 			}
+		}
+	}
+
+	public JPanel getPage2()
+	{
+		return page2;
+	}
+
+	/** @param action run after the settings have been saved */
+	public void onSaved(Runnable action)
+	{
+		saved = action;
+	}
+
+	private void addPageButtons(JPanel page, String otherPage, Runnable turn)
+	{
+		String[] texts = { "Save", otherPage, "Cancel" };
+		Runnable[] actions = { this::save, turn, this::cancel };
+		for (int i = 0; i < 3; i++)
+		{
+			JButton b = new JButton(texts[i]);
+			Runnable action = actions[i];
+			b.setForeground(Color.DARK_GRAY);
+			b.setBackground(Color.WHITE);
+			b.setFont(new Font("Arsenal", Font.BOLD, 18));
+			b.setBounds(36 + i * 184, 958, 160, 48);
+			b.addActionListener(e -> action.run());
+			page.add(b);
+		}
+	}
+
+	private void turnTo(JPanel page)
+	{
+		closeKeypad();
+		setVisible(page == this);
+		page2.setVisible(page == page2);
+	}
+
+	/** Both pages together, whichever is shown. */
+	private void save()
+	{
+		saveFirstPage.run();
+		page2.copyTo(parms);
+		parms.save();
+		remember();
+		leave();
+		saved.run();
+	}
+
+	private void cancel()
+	{
+		leave();
+		// the sliders first: they write their value in the fields
+		before.forEach((c, value) -> { if (c instanceof JSlider s) s.setValue((Integer) value); });
+		before.forEach((c, value) -> {
+			if (c instanceof JTextField f) f.setText((String) value);
+			if (c instanceof JSpinner s) s.setValue(value);
+		});
+		page2.show(parms);
+	}
+
+	private void leave()
+	{
+		closeKeypad();
+		setVisible(false);
+		page2.setVisible(false);
+		((JPanel) v.getFrame("sm")).setVisible(true);
+	}
+
+	private void closeKeypad()
+	{
+		if (keyb != null)
+			keyb.dispose();
+	}
+
+	/** What Cancel goes back to. */
+	private void remember()
+	{
+		before.clear();
+		for (Component c : getComponents())
+		{
+			if (c instanceof JTextField f) before.put(c, f.getText());
+			else if (c instanceof JSlider s) before.put(c, s.getValue());
+			else if (c instanceof JSpinner s) before.put(c, s.getValue());
 		}
 	}
 
@@ -723,15 +813,7 @@ public class SteambathConfiguration
 		temperature.setName("temperature");
 		add(temperature);
 
-		JButton btnSave = new JButton("Save");
-		btnSave.setForeground(Color.DARK_GRAY);
-		btnSave.setBackground(Color.WHITE);
-		btnSave.setFont(new Font("Arsenal", Font.BOLD, 14));
-		btnSave.setBounds(86, 982, 117, 25);
-		btnSave.addMouseListener(new MouseAdapter() {
-			@Override
-			public void mouseClicked(MouseEvent e)
-			{
+		saveFirstPage = () -> {
 				parms.setStarryElement(Parameters.RED, Parameters.MIN, starryRedMin.getValue());
 				parms.setStarryElement(Parameters.RED, Parameters.MAX, starryRedMax.getValue());
 				parms.setStarryElement(Parameters.RED, Parameters.SPEED, starryRedSpeed.getValue());
@@ -783,32 +865,14 @@ public class SteambathConfiguration
 				
 				parms.setLightsFadeTimers(Parameters.FADETMR_AUTO, String.valueOf(NumericField.commit(fadeTmrAuto)));
 				parms.setLightsFadeTimers(Parameters.FADETMR_MANUAL, String.valueOf(NumericField.commit(fadeTmrManual)));
-				
-				parms.save();
-				if (keyb != null)
-					keyb.dispose();
-				((JPanel) v.getFrame("sm")).setVisible(true);
-				setVisible(false);
-			}
-		});
-		
-		add(btnSave);
-		JButton btnCancel = new JButton("Cancel");
-		btnCancel.setForeground(Color.DARK_GRAY);
-		btnCancel.setBackground(Color.WHITE);
-		btnCancel.addMouseListener(new MouseAdapter() {
-			@Override
-			public void mouseClicked(MouseEvent e)
-			{
-				if (keyb != null)
-					keyb.dispose();
-				((JPanel) v.getFrame("sm")).setVisible(true);
-				setVisible(false);
-			}
-		});
-		btnCancel.setFont(new Font("Arsenal", Font.BOLD, 14));
-		btnCancel.setBounds(405, 982, 117, 25);
-		add(btnCancel);		
+				for (int color = 0; color < 3; color++)
+				{
+					JTextField[] lower = { fadeLowerBoundRed, fadeLowerBoundGreen, fadeLowerBoundBlue };
+					parms.setLightsFadeLowerBound(color, String.valueOf(NumericField.commit(lower[color])));
+				}
+		};
+		addPageButtons(this, "Next page", () -> turnTo(page2));
+		addPageButtons(page2, "Previous page", () -> turnTo(this));
 		
 		JLabel label_10 = new JLabel("R");
 		label_10.setBackground(Color.WHITE);
@@ -1306,7 +1370,7 @@ public class SteambathConfiguration
 		add(fadeTmrManual);
 		
 		fadeLowerBoundRed = new JTextField();
-		fadeLowerBoundRed.setText("4");
+		fadeLowerBoundRed.setText(String.valueOf(parms.getLightsFadeLowerBound()[Parameters.RED]));
 		fadeLowerBoundRed.setName("fadeLowerBoundRed");
 		fadeLowerBoundRed.setHorizontalAlignment(SwingConstants.RIGHT);
 		fadeLowerBoundRed.setColumns(10);
@@ -1316,7 +1380,7 @@ public class SteambathConfiguration
 		add(fadeLowerBoundRed);
 		
 		fadeLowerBoundGreen = new JTextField();
-		fadeLowerBoundGreen.setText("2");
+		fadeLowerBoundGreen.setText(String.valueOf(parms.getLightsFadeLowerBound()[Parameters.GREEN]));
 		fadeLowerBoundGreen.setName("fadeLowerBoundGreen");
 		fadeLowerBoundGreen.setHorizontalAlignment(SwingConstants.RIGHT);
 		fadeLowerBoundGreen.setColumns(10);
@@ -1326,7 +1390,7 @@ public class SteambathConfiguration
 		add(fadeLowerBoundGreen);
 		
 		fadeLowerBoundBlue = new JTextField();
-		fadeLowerBoundBlue.setText("8");
+		fadeLowerBoundBlue.setText(String.valueOf(parms.getLightsFadeLowerBound()[Parameters.BLUE]));
 		fadeLowerBoundBlue.setName("fadeLowerBoundBlue");
 		fadeLowerBoundBlue.setHorizontalAlignment(SwingConstants.RIGHT);
 		fadeLowerBoundBlue.setColumns(10);

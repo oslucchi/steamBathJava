@@ -4,6 +4,7 @@ import java.awt.EventQueue;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -36,6 +37,7 @@ public class MiniLink
 		t.setDaemon(true);
 		return t;
 	});
+	private ScheduledFuture<?> regularStatus;
 	// used by the worker thread only
 	private boolean statusSupported = true;
 	private boolean lastStatusFailed = false;
@@ -78,9 +80,14 @@ public class MiniLink
 		worker.execute(() -> readStatus(listener));
 	}
 
+	/** Asks now and then regularly, replacing any earlier rhythm. */
 	public void askStatusEvery(int seconds, StatusListener listener)
 	{
-		worker.scheduleWithFixedDelay(() -> readStatus(listener), 0, seconds, TimeUnit.SECONDS);
+		if (regularStatus != null)
+		{
+			regularStatus.cancel(false);
+		}
+		regularStatus = worker.scheduleWithFixedDelay(() -> readStatus(listener), 0, seconds, TimeUnit.SECONDS);
 	}
 
 	private void readStatus(StatusListener listener)

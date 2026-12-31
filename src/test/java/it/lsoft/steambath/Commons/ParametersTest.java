@@ -94,4 +94,23 @@ class ParametersTest
 		assertEquals("Native flute \u00e8", p.getMusicChoice());
 		assertFalse(Files.exists(dir.resolve("config.txt.damaged")));
 	}
+
+	@Test
+	void keepsTheSettingsOfTheSecondPage() throws IOException
+	{
+		Parameters p = read();
+		p.setHouseLight(255, 235, 190);
+		p.setScreen(0, 6, 10.1);
+		p.setStatusSecs(45);
+		p.setLightsFadeLowerBound(Parameters.GREEN, "9");
+		p.save();
+		p = read();
+		assertArrayEquals(new int[] { 255, 235, 190 }, p.getHouseLight());
+		assertEquals(0, p.getDimAfterSecs());
+		assertEquals(6, p.getDimDotMm());
+		assertEquals(10.1, p.getScreenDiagonalInches());
+		assertEquals(45, p.getStatusSecs());
+		assertEquals(9, p.getLightsFadeLowerBound()[Parameters.GREEN]);
+		assertFalse(Files.exists(dir.resolve("config.txt.damaged")));
+	}
 }

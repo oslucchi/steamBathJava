@@ -11,6 +11,7 @@ import java.awt.event.MouseListener;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import javax.imageio.ImageIO;
@@ -68,6 +69,7 @@ public class SteamBathManager
 	private JLabel message;
 	private boolean busy = false;
 	private SlideSwitch houseLight;
+	private int[] whiteInUse; // sent to the Mini
 	private boolean cabinBefore = false; // were the cabin lights on when the house light replaced them?
 	
 	/**
@@ -418,6 +420,18 @@ public class SteamBathManager
 		link.askStatusEvery(parms.getStatusSecs(), this::showStatus);
 	}
 
+	/** Called after the settings have been saved. */
+	public void settingsChanged()
+	{
+		int[] white = parms.getHouseLight();
+		if (houseLight.isOn() && !Arrays.equals(white, whiteInUse))
+		{
+			whiteInUse = white;
+			send(List.of(() -> i2c.setColour(lights.id, white)), () -> { });
+		}
+		startWatchingMini();
+	}
+
 	private void lightTapped(Unit u)
 	{
 		boolean on = u.toggle.isSelected();
@@ -449,6 +463,7 @@ public class SteamBathManager
 				commands.addAll(fadeCommands(false)); // or the Mini would soon change the colour
 			}
 			int[] white = parms.getHouseLight();
+			whiteInUse = white;
 			commands.add(() -> i2c.setColour(lights.id, white));
 			commands.add(command(lights, I2CComm.LEDRGB_SWITCH_ON_OFF, 1));
 			send(commands, () -> {
@@ -599,6 +614,7 @@ public class SteamBathManager
 		boolean white = stripe.shows(parms.getHouseLight());
 		if (white && !houseLight.isOn())
 		{
+			whiteInUse = parms.getHouseLight();
 			cabinBefore = false; // found lit, for example after a restart of the application
 		}
 		houseLight.setOn(white);
