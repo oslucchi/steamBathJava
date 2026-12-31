@@ -1,6 +1,6 @@
 # Session status: steam bath controller
 
-Everything needed to pick the project up again. Last updated 2026-12-30.
+Everything needed to pick the project up again. Last updated 2026-12-31.
 
 A Raspberry Pi with a touchscreen drives, over I2C, an Arduino Mini that controls the cabin
 lights (RGB LED strip) and the starry sky (high-visibility LED).
@@ -19,7 +19,7 @@ In both repositories `master` is older than `develop`: do not start from it.
 |---|---|
 | Java 25, Pi4J 4.0.2 | done, deployed to the Pi |
 | Command bytes identical to the previous version, except the timer fix | covered by tests |
-| Mini losing sync | fixed in the firmware, tested in a simulation on the PC, **Mini not flashed yet** |
+| Mini losing sync | fixed in the firmware, tested in a simulation on the PC; **Mini flashed on 2026-12-31**, not yet tried with the Pi |
 | Buttons show the real state | done on both sides, tested on the PC with the real firmware code; **needs the new firmware**, not tried on the hardware |
 | Main screen, lights on/off | work on the real hardware (2026-12-30, old Mini firmware) |
 | Keypad with Del, number validation, dimming | tested on a virtual display, not on the touchscreen |
@@ -42,25 +42,21 @@ In both repositories `master` is older than `develop`: do not start from it.
 3. **Touchscreen.** Try the keypad, saving the settings, and the dimming after 5 minutes.
 4. Shut down with `sudo poweroff` before unplugging.
 
-### 2. Flash the Mini (planned for 2026-12-31)
-Until then it can still lose sync: restart the Mini if it stops answering.
-On 2026-12-30 at 21:08 it stopped again, at the first status request of the new application: rejected, then
-both I2C lines held low. Most likely the same bug (replaying recorded commands, the old firmware crashes at
-some points of its history at the next message, whatever it is; the new one never does), but a Mini
-without power would look the same. Power it off and on.
+### 2. Flash the Mini: done on 2026-12-31
+The lights Mini runs firmware `da28140`. **It is an 8 MHz board**, not 16 MHz as believed: `flash.sh` now
+builds for 8 MHz by default. The start-up message, read at 19200 baud, confirms the speed.
 
-A Pro Mini needs a USB-serial adapter (FTDI type) on its programming pins. Then:
+An 8 MHz Pro Mini is normally the 3.3V version, while the MAX485 modules and `../PCB/rs485-carrier` use 5V.
+**To check:** what is printed on it, and which voltage powers it on which pin.
+
+To flash again, with the Mini disconnected from the Pi and from its own supply:
 
     cd ../lights
-    ./flash.sh /dev/ttyUSB0      # without a port it only builds
+    ./flash.sh /dev/ttyUSB0      # without a port it only builds; BOARD=... for a 16 MHz one
 
-Then restart the application (or the Pi): with the old firmware it stops asking for the status until it
-is restarted. To check, switch a light on and restart the Mini: within 30 seconds the button goes off.
-
-The default board is a Pro Mini 5V/16 MHz with an ATmega328. Osvaldo believes this is the one, **to be
-checked on the board**; see the top of the script for the others. After flashing, the on-board LED should
-change state every second: every 2 seconds means the board is the 8 MHz one.
-To check the timers, set one to 10 seconds and time it.
+**Still to do with the Pi:** restart the application (with the old firmware it had stopped asking for the
+status), then switch a light on and restart the Mini: within 30 seconds the button goes off. Then set a
+timer to 10 seconds and time it.
 
 #### What was fixed
 - **Loss of sync (firmware).** The first byte of a command was read without the buffer wrap-around.
@@ -99,6 +95,14 @@ Osvaldo will explain the requirements. What exists today:
   a third. 120 ohm between A and B only at the two ends of the cable; remove it from the modules in between.
 - The light commands stay the same, wrapped in a message with address and error checking. Until the parts
   arrive the lights Mini stays on I2C: flash it as planned above.
+
+- Converter for the Pi: Waveshare USB TO RS485 (C), isolated, FT232RNL. It has 120 ohm on board: keep the
+  Pi at one end of the cable. MAX485 modules: DollaTek, 5 pieces; R7 is the 120 ohm resistor.
+- Cable: 4 wires are enough, A/B twisted, 12V and GND. The Cat6 FTP already in the house will do.
+- Board joining Mini, MAX485 module and LM2596 converter: `../PCB/rs485-carrier-1side`, single-sided for UV
+  etching at home, checked in KiCad, not built. `../PCB/rs485-carrier` is the earlier two-sided version.
+- Power: one 12V supply of 10 A or more for everything except the heater; each box makes its own 5V.
+- RS-485 comes later, together with the new devices. Until then the lights stay on I2C.
 
 Proposed, not decided: the Pi sends targets, the Mini runs the steam sequence and switches everything off if
 the Pi goes silent. Heater thermostat, low-water protection and pressure valve must work without the Mini.
